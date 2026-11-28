@@ -52,6 +52,17 @@ jobs:
           for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; echo "server dei programmi non raggiungibile, riprovo"; sleep 45; done
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 mpich libnetcdf-dev libnetcdff-dev python3-numpy python3-netcdf4
 
+      - name: Libero spazio sul disco
+        # i programmi preinstallati che non servono occupano decine di GB: senza toglierli la catena ECMWF con l'1 km
+        # riempiva il disco e non riusciva a scrivere il file di ripresa (28 novembre 2026)
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache \
+                      /usr/share/swift /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/node_modules \
+                      /opt/microsoft /opt/google /usr/lib/jvm 2>/dev/null || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h / | tail -1
+
       - name: Recupero WRF compilato per ARM
         uses: actions/cache/restore@v4
         with:
@@ -115,6 +126,11 @@ jobs:
           fi
           echo "wrf.exe riuscito"
           ls wrfout_d0* | wc -l
+          # il dominio esterno a 9 km non si pubblica: se ne tiene solo il primo file (serve a riconoscerlo)
+          ls wrfout_d01_* 2>/dev/null | sort | tail -n +2 | while read f; do
+            python3 -c "import sys,netCDF4; sys.exit(0 if float(netCDF4.Dataset(sys.argv[1]).DX) > 6000 else 1)" "$f" 2>/dev/null && rm -f "$f"
+          done
+          df -h / | tail -1
           FINE=$(date -u -d "${C:0:8} ${C:8:2}:00 UTC + ${A} hours" +%Y-%m-%d_%H:%M:%S)
           for d in $(seq 1 $((NDOM + 1))); do      # +1: dominio esterno a 9 km
             test -s "wrfrst_d0${d}_${FINE}" || { echo "ERRORE: manca il file di ripresa del dominio ${d} alle ${FINE}"; ls wrfrst_* 2>/dev/null || true; exit 1; }

@@ -185,8 +185,12 @@ def un_dominio(t):
 # in un dominio a 9 km di 666 km di lato (Italia centrale e mari vicini) che gli passa ai bordi, a ogni passo di tempo,
 # anche nubi, pioggia e neve gia' formate. A 9 km i temporali non si vedono da soli: c'e' lo schema di Grell-Freitas,
 # che "sa" la propria risoluzione. Il dominio esterno non viene pubblicato: lavora solo dietro le quinte.
+# Scrive comunque ogni ora (non ogni 3 ore): con il passo di tempo adattivo WRF fa cadere i passi esattamente sulle ore
+# di uscita solo del dominio esterno; con 3 ore le uscite orarie del 3 km scivolavano di qualche decina di secondo
+# (es. 05:00:36) e l'ultima ora del blocco finiva oltre la fine della corsa: mancava un istante e la pubblicazione
+# veniva bloccata (problema del 27-28 novembre 2026). I file a 9 km si cancellano subito dopo il calcolo.
 ESTERNO = {"e_we": "75", "e_sn": "75", "dx": "9000", "dy": "9000", "i_parent_start": "1", "j_parent_start": "1",
-           "parent_grid_ratio": "1", "parent_time_step_ratio": "1", "history_interval": "180", "radt": "9",
+           "parent_grid_ratio": "1", "parent_time_step_ratio": "1", "history_interval": "60", "radt": "9",
            "cu_physics": "3", "cudt": "0", "specified": ".true.", "nested": ".false.",
            "starting_time_step": "54", "max_time_step": "108", "min_time_step": "27", "max_step_increase_pct": "5"}
 # come cambia il dominio a 3 km, che da principale diventa annidato nel 9 km (centrato: (85-1)/3 = 28 celle da 9 km)
