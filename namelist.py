@@ -117,8 +117,11 @@ MODELLO = """&time_control
 
 
 # terzo dominio (333 m su Nerola, catena "fine"): valore per ogni chiave; le altre ripetono quello del dominio 2
+# Posizione (29 novembre 2026): prima partiva dalla cella 27,27 dell'1 km e Nerola finiva nell'angolo in basso a sinistra
+# (il riquadro era centrato ~9 km a nord-est). Nerola e' a +1,3 km est e +3,4 km nord dal centro dei domini (42,13 N,
+# 12,77 E) e l'1 km inizia a -27 km: partendo da 19,21 il riquadro di 20 km va da -9 a +11 km e da -7 a +13 km.
 TERZO = {"e_we": "61", "e_sn": "61", "dx": "333.3333", "dy": "333.3333", "grid_id": "3", "parent_id": "2",
-         "i_parent_start": "27", "j_parent_start": "27", "parent_grid_ratio": "3", "parent_time_step_ratio": "3",
+         "i_parent_start": "19", "j_parent_start": "21", "parent_grid_ratio": "3", "parent_time_step_ratio": "3",
          "radt": "2", "starting_time_step": "2", "max_time_step": "4", "min_time_step": "1",
          "specified": ".false.", "nested": ".true."}
 

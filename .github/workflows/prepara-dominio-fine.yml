@@ -61,8 +61,8 @@ jobs:
           &geogrid
            parent_id         = 1, 1, 2, 3,
            parent_grid_ratio = 1, 3, 3, 3,
-           i_parent_start    = 1, 25, 31, 27,
-           j_parent_start    = 1, 25, 31, 27,
+           i_parent_start    = 1, 25, 31, 19,
+           j_parent_start    = 1, 25, 31, 21,
            e_we              = 75, 85, 73, 61,
            e_sn              = 75, 85, 73, 61,
            geog_data_res     = 'default','default','default','default',
