@@ -39,6 +39,34 @@
   .cat:hover, .voce:hover, .modello:hover { background: var(--evid); }
   .cat[aria-pressed="true"], .voce[aria-pressed="true"], .modello[aria-pressed="true"] { background: var(--accento); color: var(--accento-testo); border-color: var(--accento); font-weight: 600; }
   .modello small { display: none; }
+  /* stesso aspetto della pagina "Mappe dei modelli" del sito */
+  :root { --inch: #14303f; --inch-testo: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-tema="chiaro"]) { --inch: #e4edef; --inch-testo: #14242d; } }
+  .barra-scelte { padding: .7rem; gap: 0; }
+  .barra-scelte .riga-scelte + .riga-scelte { margin-top: .6rem; padding-top: .6rem; border-top: 1px solid var(--linea); }
+  .riga-scelte .etich { width: auto; min-width: 64px; font-size: .78rem; }
+  .modello { border-radius: 10px; font-weight: 700; min-height: 40px; padding: .4rem .8rem; flex-direction: column; align-items: flex-start; gap: 0; line-height: 1.15; }
+  .modello b { font-weight: 700; }
+  .modello small { display: block; font-size: .72rem; font-weight: 400; color: var(--muto); }
+  .modello[aria-pressed="true"] { background: var(--inch); border-color: var(--inch); color: var(--inch-testo); }
+  .modello[aria-pressed="true"] small { color: var(--inch-testo); opacity: .8; }
+  .cats { overflow: visible !important; }
+  .mcat { position: relative; }
+  .mcat > .cat { border-radius: 10px; font-weight: 700; min-height: 40px; padding: .4rem .75rem; }
+  .mcat > .cat .fr { font-size: .7rem; opacity: .6; transition: transform .15s; }
+  .mcat.aperta > .cat .fr { transform: rotate(180deg); }
+  .mcat > .cat[aria-pressed="true"] { background: var(--card); color: var(--testo); border-color: var(--inch); box-shadow: inset 0 0 0 1px var(--inch); font-weight: 700; }
+  .menu-cat { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 260px; background: var(--card); border: 1px solid var(--linea);
+              border-radius: 10px; box-shadow: 0 14px 34px -10px rgba(0,0,0,.35); padding: 5px; }
+  .mcat.aperta .menu-cat { display: block; }
+  .menu-cat .voce { display: flex; width: 100%; text-align: left; border: 0; border-radius: 8px; padding: .5rem .7rem; white-space: normal; }
+  .menu-cat .voce[aria-pressed="true"] { background: var(--inch); color: var(--inch-testo); }
+  @media (max-width: 760px) {
+    .cats { flex-wrap: wrap !important; }
+    .mcat { position: static; }
+    .barra-scelte { position: relative; }
+    .menu-cat { left: .7rem; right: .7rem; min-width: 0; top: auto; margin-top: 6px; max-height: 60vh; overflow: auto; position: absolute; }
+  }
   .spiega { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--evid); font-size: .9rem; line-height: 1.45; }
   .spiega b { display: block; margin-bottom: 2px; }
   .spiega small { display: block; color: var(--muto); margin-top: 4px; }
@@ -154,8 +182,8 @@
     <section class="card barra-scelte" aria-label="Scelte">
       <div class="riga-scelte"><span class="etich">Modello</span><div id="lista-modelli" class="chips" role="group" aria-label="Modello"></div></div>
       <div class="riga-scelte" id="riga-corsa" hidden><span class="etich">Corsa</span><select id="corsa-arch" style="font:inherit;padding:6px 8px;border-radius:8px;max-width:260px" title="Rivedi una corsa precedente (le mappe principali, ogni 3 ore fino a 78 ore)"></select></div>
-      <div class="riga-scelte"><span class="etich">Categoria</span><div id="lista-cat" class="chips" role="group" aria-label="Categoria"></div></div>
-      <div class="riga-scelte"><span class="etich">Mappa</span><div id="lista-param" class="chips" role="group" aria-label="Parametro"></div></div>
+      <div class="riga-scelte"><span class="etich">Mappe</span><div id="lista-cat" class="chips cats" role="group" aria-label="Categoria e mappa"></div></div>
+      <div id="lista-param" hidden></div>
     </section>
     <section class="card">
       <div class="scelte solo-mobile">
@@ -270,7 +298,7 @@
 <script>
 "use strict";
 const GRUPPI = [
-  ["Tempo", ["tempo", "temperatura", "delta_t24", "disagio", "umidita", "tdew", "pressione", "nuv_totale", "nuv_bassa", "nuv_media", "nuv_alta", "radiazione", "t_superficie", "inversione"]],
+  ["Tempo", ["tempo", "temperatura", "tmax_giorno", "tmin_giorno", "delta_tmax", "delta_tmin", "delta_t24", "disagio", "umidita", "tdew", "pressione", "nuv_totale", "nuv_bassa", "nuv_media", "nuv_alta", "radiazione", "t_superficie", "inversione"]],
   ["Vento", ["vento", "vento_max24"]],
   ["Pioggia e neve", ["pioggia_1h", "pioggia_3h", "pioggia_6h", "pioggia_12h", "pioggia_24h", "pioggia_totale", "pioggia_intensita24", "tipo_prec", "neve_24h", "quota_neve", "temporali", "cape", "grandine"]],
   ["Nebbia e gelo", ["nebbia", "gelata_ora", "gelata", "tmin24", "tmax24", "ghiaccio_strade"]],
@@ -280,11 +308,11 @@ const GRUPPI = [
   ["Funghi", ["funghi", "funghi_estivi"]],
 ];
 const ICONE_SEZ = { "Tempo": "⛅", "Vento": "🌬️", "Pioggia e neve": "🌧️", "Nebbia e gelo": "🌫️", "Sole e benessere": "☀️", "Campagna": "🌾", "Funghi": "🍄", "Alta quota": "🏔️" };
-const ICONE = { temporali: "⛈️", tempo: "🌦️", raccolta_olive: "🫒", occhio_pavone: "🍂", bucato: "👕", temperatura: "🌡️", vento: "🧭", umidita: "💧", pressione: "🎯", pioggia_1h: "🌧️", pioggia_3h: "🌧️", pioggia_6h: "🌧️", pioggia_12h: "🌧️",
+const ICONE = { tmax_giorno: "🔺", tmin_giorno: "🔻", delta_tmax: "📈", delta_tmin: "📉", temporali: "⛈️", tempo: "🌦️", raccolta_olive: "🫒", occhio_pavone: "🍂", bucato: "👕", temperatura: "🌡️", vento: "🧭", umidita: "💧", pressione: "🎯", pioggia_1h: "🌧️", pioggia_3h: "🌧️", pioggia_6h: "🌧️", pioggia_12h: "🌧️",
   pioggia_24h: "🌧️", pioggia_totale: "☔", tmin24: "❄️", tmax24: "🔥", twmin24: "💧", tprato24: "🌱", gelata: "🧊", gelata_ora: "🧊", nebbia: "🌫️",
   suolo_temp: "🌍", suolo_umidita_10: "🌱", suolo_umidita_40: "🌱", percepita: "🥵", disagio: "🥵", t_superficie: "🌍", inversione: "🔃", inversione_500: "🔃", tdew: "💦", nuvolosita: "☁️", radiazione: "☀️", pbl: "🌀",
   neve_24h: "🌨️", tipo_prec: "🌦️", quota_neve: "🏔️", zero_tw: "📏", cape: "⚡", grandine: "🧊", et0_24h: "🚿", delta_t24: "↕️", humidex: "🥵", tw2: "💧", gradi_giorno: "📈", ore_freddo: "🥶", bagnatura: "💦", rischio_funghi_colture: "🦠", funghi: "🍄", funghi_estivi: "🍄", funghi_prato: "🍄", wbgt: "🔥", thom: "😓", escursione: "↕️", ore_caldo: "☀️", ore_sole: "🌞", energia_solare: "🔋", gradi_giorno_risc: "🏠", ghiaccio_strade: "🚗", bilancio_idrico: "⚖️", trattamenti: "🚜", praticabilita: "🥾", peronospora: "🍇", mosca_olivo: "🫒", incendi: "🔥", nuv_totale: "☁️", nuv_bassa: "🌫️", nuv_media: "⛅", nuv_alta: "🌤️", vento_max24: "💨", pioggia_intensita24: "⛈️", zero_termico: "📏", t850: "🌡️", t500: "🌡️", z500: "🌐", vento_850: "🧭", vento_700: "🧭", vento_500: "🧭", vento_guida: "🌪️", rh700: "💧", w700: "↕️", vpd: "🥀", flusso_sensibile: "♨️", flusso_latente: "💦" };
-const BREVE = { temporali: "Temporali", tempo: "Che tempo fa", raccolta_olive: "Raccolta olive", occhio_pavone: "Occhio di pavone", bucato: "Bucato", temperatura: "Temperatura", vento: "Vento", umidita: "Umidità", pressione: "Pressione",
+const BREVE = { tmax_giorno: "Temperatura massima del giorno", tmin_giorno: "Temperatura minima del giorno", delta_tmax: "Massima: variazione dal giorno prima", delta_tmin: "Minima: variazione dal giorno prima", temporali: "Temporali", tempo: "Che tempo fa", raccolta_olive: "Raccolta olive", occhio_pavone: "Occhio di pavone", bucato: "Bucato", temperatura: "Temperatura", vento: "Vento", umidita: "Umidità", pressione: "Pressione",
   pioggia_1h: "Pioggia 1 h", pioggia_3h: "Pioggia 3 h", pioggia_6h: "Pioggia 6 h", pioggia_12h: "Pioggia 12 h", pioggia_24h: "Pioggia 24 h",
   pioggia_totale: "Pioggia totale", tmin24: "Minima 24 h", tmax24: "Massima 24 h", twmin24: "Bulbo umido min. 24 h", tprato24: "Suolo min. 24 h",
   gelata: "Brina e gelate (max 24 h)", gelata_ora: "Brina e gelate adesso", nebbia: "Nebbia", percepita: "Temperatura percepita", disagio: "Disagio freddo/caldo", t_superficie: "Temperatura della superficie", inversione: "Inversione termica 200 m", inversione_500: "Inversione termica 500 m", tdew: "Punto di rugiada", nuvolosita: "Nuvolosità (da infrarosso)", radiazione: "Radiazione solare",
@@ -322,6 +350,7 @@ const SPIEGA = {
   nebbia: "La visibilità stimata: sotto 1 km è nebbia, tra 1 e 5 km foschia. Considera anche la pioviggine e l'aria satura.",
   gelata_ora: "Dove in quell'ora c'è brina o gelata (vedi la spiegazione sotto le mappe).",
   gelata: "La brina o gelata peggiore nelle ultime 24 ore: utile per orti, frutteti, piante in vaso e auto da sbrinare.",
+  tmax_giorno: "La temperatura più alta della giornata (da mezzanotte a mezzanotte, ora italiana). Una mappa per ogni giorno completo della previsione.", tmin_giorno: "La temperatura più bassa della giornata (da mezzanotte a mezzanotte, ora italiana), di solito all’alba.", delta_tmax: "Di quanto la massima del giorno è più alta (rosso) o più bassa (blu) di quella del giorno prima.", delta_tmin: "Di quanto la minima del giorno è più alta (rosso, notte più mite) o più bassa (blu, notte più fredda) di quella del giorno prima.",
   tmin24: "La temperatura più bassa nelle ultime 24 ore.", tmax24: "La temperatura più alta nelle ultime 24 ore.",
   ghiaccio_strade: "Le ore in cui l'asfalto può ghiacciare: superficie sotto zero con umidità o pioggia recente.",
   zero_termico: "La quota a cui la temperatura dell'aria scende a 0 °C. Se è bassa la neve può arrivare in collina.",
@@ -425,7 +454,8 @@ async function carica() {
     b.className = "modello"; b.dataset.dom = k;
     b.type = "button";
     b.title = v.descr || (k === "1km" ? "zona di Nerola, circa 73 km" : "area più ampia, circa 240 km");
-    b.innerHTML = `<b>WRF ${v.etichetta}</b><small>${b.title}</small>`;
+    const pz = String(v.etichetta).split(" · ");
+    b.innerHTML = `<b>WRF ${pz[0]}</b><small>su ${pz[1] || indice.forzante || "ECMWF"}</small>`;
     b.onclick = () => { domBase = null; dom.value = k; dom.onchange(); };
     lm.appendChild(b);
   }
@@ -699,7 +729,9 @@ function riempiParametri(primo) {
   scegliParametro(primo === true);
 }
 
-let categoria = null;
+let categoria = null, apertaCat = null;
+document.addEventListener("click", (e) => { if (apertaCat && !e.target.closest(".mcat")) { apertaCat = null; costruisciLaterale(); } });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && apertaCat) { apertaCat = null; costruisciLaterale(); } });
 
 function costruisciLaterale() {
   const dom = indice.domini[$("dominio").value], sel = $("parametro");
@@ -709,24 +741,24 @@ function costruisciLaterale() {
   const bc = $("lista-cat"), bp = $("lista-param");
   bc.innerHTML = ""; bp.innerHTML = "";
   for (const og of gruppi) {
+    const box = document.createElement("div");
+    box.className = "mcat" + (apertaCat === og.label ? " aperta" : "");
     const b = document.createElement("button");
     b.className = "cat"; b.type = "button"; b.dataset.cat = og.label;
-    b.textContent = `${ICONE_SEZ[og.label] || ""} ${og.label}`;
-    b.onclick = () => {
-      categoria = og.label;
-      const prima = og.querySelector("option");
-      if (prima && !og.querySelector(`option[value="${sel.value}"]`)) sel.value = prima.value;
-      costruisciLaterale(); scegliParametro();
-    };
-    bc.appendChild(b);
-    if (og.label !== categoria) continue;
+    b.setAttribute("aria-expanded", apertaCat === og.label ? "true" : "false");
+    b.innerHTML = `${ICONE_SEZ[og.label] || ""} ${og.label} <span class="fr">▾</span>`;
+    b.onclick = (e) => { e.stopPropagation(); apertaCat = apertaCat === og.label ? null : og.label; costruisciLaterale(); };
+    const menu = document.createElement("div");
+    menu.className = "menu-cat";
     for (const op of og.querySelectorAll("option")) {
       const v = document.createElement("button");
       v.className = "voce"; v.type = "button"; v.dataset.id = op.value;
-      v.innerHTML = `<span>${ICONE[op.value] || "•"}</span><span>${BREVE[op.value] || dom.parametri[op.value].titolo}</span>`;
-      v.onclick = () => { sel.value = op.value; scegliParametro(); evidenzia(); };
-      bp.appendChild(v);
+      v.innerHTML = `<span>${ICONE[op.value] || "•"}</span><span>${BREVE[op.value] || (dom.parametri[op.value] ? dom.parametri[op.value].titolo : op.textContent)}</span>`;
+      v.onclick = (e) => { e.stopPropagation(); categoria = og.label; apertaCat = null; sel.value = op.value; costruisciLaterale(); scegliParametro(); evidenzia(); };
+      menu.appendChild(v);
     }
+    box.appendChild(b); box.appendChild(menu);
+    bc.appendChild(box);
   }
   evidenzia();
   costruisciGuida();
@@ -753,11 +785,11 @@ function mostraSpiegazione() {
 }
 
 function evidenzia() {
-  document.querySelectorAll("#lista-param .voce").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === $("parametro").value));
+  document.querySelectorAll("#lista-cat .voce").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === $("parametro").value));
   document.querySelectorAll("#lista-cat .cat").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cat === categoria));
   document.querySelectorAll("#lista-modelli .modello").forEach((b) => b.setAttribute("aria-pressed", b.dataset.dom === (domBase || $("dominio").value)));
   // sul telefono le righe scorrono di lato: porto in vista la voce scelta (senza muovere la pagina)
-  for (const box of [$("lista-modelli"), $("lista-cat"), $("lista-param")]) {
+  for (const box of [$("lista-modelli")]) {
     const b = box.querySelector('[aria-pressed="true"]');
     if (b && box.scrollWidth > box.clientWidth) box.scrollLeft = b.offsetLeft - box.offsetLeft - 20;
   }

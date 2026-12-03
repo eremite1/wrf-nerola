@@ -36,6 +36,18 @@ from matplotlib.collections import LineCollection  # noqa: E402
 matplotlib.colormaps.register(mcolors.LinearSegmentedColormap.from_list("vento_mn", [
     "#f4f9f4", "#c9ecc0", "#86d07f", "#3faf4f", "#f2e14c", "#f5a524", "#ec6a1c",
     "#d7301f", "#a50f3c", "#c51b8a", "#7a1fa2", "#3f0f7a"]), force=True)
+# palette identiche a quelle delle "Mappe dei modelli" del sito (meteo-mappe/motore/catalogo.py): stessi colori = stesse grandezze
+CMAP_TEMP_MN = mcolors.LinearSegmentedColormap.from_list("temp_mn", [
+    "#2c0a4a", "#5b2a8c", "#3f4fbf", "#2f8fd8", "#5cc8e8", "#a6e6d8", "#e9f7c7", "#fff3a6", "#ffd27a", "#ff9d4d", "#f45a2c",
+    "#c41e3a", "#7a0b2a"])
+PIOGGIA_MN = ["#c8e6ff", "#96cdff", "#5aaaf5", "#1e78dc", "#00b45a", "#5ad200", "#c8e600", "#ffdc00", "#ffa000", "#ff3c00",
+              "#c80078", "#800080"]
+NEVE_MN = ["#8fe3f0", "#4fcbe6", "#1fa9dc", "#1f7fd2", "#3d5ccc", "#6544c4", "#8f33b8", "#b5249e", "#d6197c", "#e8125a"]
+CMAP_NUVOLE_MN = mcolors.LinearSegmentedColormap.from_list("nuvole_mn", ["#eef2f6", "#c3cbd3", "#8e99a6", "#56606c"])
+CMAP_UMIDO_MN = mcolors.LinearSegmentedColormap.from_list("umido_mn", [
+    "#f6e8c3", "#dfc27d", "#f5f5f5", "#c7eae5", "#80cdc1", "#35978f", "#01665e", "#003c30"])
+COLORE_MARE_MN = (0xe6 / 255, 0xeb / 255, 0xf0 / 255)
+LIV_TEMP = np.arange(-30, 45.01, 1.0)        # temperature: un colore per grado, sempre lo stesso per lo stesso valore
 from PIL import Image  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -54,7 +66,7 @@ FORZANTI = {"ECMWF": "WRF su dati ECMWF IFS 0,1° (CC BY 4.0, dati modificati)",
 NOME_FORZANTE = "ECMWF"
 FONTE = FORZANTI[NOME_FORZANTE]
 # parametri della catena a 333 m: solo quelli che hanno senso a quella risoluzione
-ESSENZIALI = ["tempo", "temperatura", "delta_t24", "disagio", "umidita", "tdew", "pressione", "t_superficie", "inversione",
+ESSENZIALI = ["tempo", "temperatura", "tmax_giorno", "tmin_giorno", "delta_tmax", "delta_tmin", "delta_t24", "disagio", "umidita", "tdew", "pressione", "t_superficie", "inversione",
               "nuv_totale", "nuv_bassa", "nuv_media", "nuv_alta", "radiazione",
               "vento", "vento_max24", "pioggia_1h", "pioggia_3h", "pioggia_6h", "pioggia_12h", "pioggia_24h", "pioggia_totale",
               "pioggia_intensita24", "tipo_prec", "neve_24h", "quota_neve", "temporali", "cape",
@@ -299,7 +311,7 @@ NEVE_COL = ["#ffffff", "#e3f0ff", "#c2dcff", "#9ec5ff", "#7aa8f5", "#8a8ae0", "#
 
 def classi_neve(soglie):
     etichette = [f"< {soglie[0]:g}"] + [f"{a:g} - {b:g}" for a, b in zip(soglie[:-1], soglie[1:])] + [f"> {soglie[-1]:g}"]
-    return {"bordi": soglie, "colori": NEVE_COL[:len(soglie) + 1], "etichette": etichette, "nascondi": {0}}
+    return {"bordi": soglie, "colori": ["#ffffff"] + NEVE_MN[:len(soglie)], "etichette": etichette, "nascondi": {0}}
 
 
 # ---------------------------------------------------------------- definizione dei parametri
@@ -310,16 +322,16 @@ BLU = ["#bfe3f7", "#7fc4ea", "#3f9be0", "#2a6cc7", "#2f9e44", "#f2c230", "#f08a2
 
 def classi_pioggia(soglie):
     etichette = [f"< {soglie[0]:g}"] + [f"{a:g} - {b:g}" for a, b in zip(soglie[:-1], soglie[1:])] + [f"> {soglie[-1]:g}"]
-    return {"bordi": soglie, "colori": ["#ffffff"] + BLU[:len(soglie)], "etichette": etichette, "nascondi": {0}}
+    return {"bordi": soglie, "colori": ["#ffffff"] + PIOGGIA_MN[:len(soglie)], "etichette": etichette, "nascondi": {0}}
 
 
-PIOGGIA = {
-    1: [0.03, 0.1, 0.5, 1, 2, 4, 8, 15, 30],
-    3: [0.1, 0.5, 1, 2, 5, 10, 20, 40],
-    6: [0.2, 1, 2, 5, 10, 20, 40, 60],
-    12: [0.2, 1, 5, 10, 20, 40, 60, 100],
-    24: [0.2, 1, 5, 10, 20, 40, 80, 120],
-    0: [0.2, 1, 5, 10, 20, 40, 80, 120],
+PIOGGIA = {     # stesse soglie delle "Mappe dei modelli" del sito
+    1: [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 50],
+    3: [0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 50, 75, 100],
+    6: [0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 50, 75, 100],
+    12: [0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 50, 75, 100],
+    24: [0.2, 0.5, 1, 2, 5, 10, 15, 20, 30, 50, 75, 100],
+    0: [1, 2, 5, 10, 15, 20, 30, 40, 50, 75, 100, 150],
 }
 
 
@@ -823,10 +835,83 @@ PARAMETRI = [
      "calcola": lambda d, i: suolo(d, "SMOIS", i, 1) * 100, "cmap": "YlGnBu", "limiti": (5, 50), "passo": 3, "inizio": 0,
      "serve": "SMOIS", "terra": True},
 ]
+
+
+# ---------------------------------------------------------------- giornata intera (ora italiana)
+_CACHE_GIORNI = {}
+
+
+def giorni_locali(d):
+    """{data italiana: [indici orari]} solo per i giorni coperti per intero (dalle 01 alle 23 almeno)."""
+    k = id(d)
+    if k not in _CACHE_GIORNI:
+        _CACHE_GIORNI.clear()
+        per = {}
+        for i, t in enumerate(d["tempi"]):
+            loc = quando(t)[1]
+            per.setdefault(loc.date(), []).append((loc.hour, i))
+        completi = {g: [i for _, i in v] for g, v in per.items() if min(h for h, _ in v) <= 1 and max(h for h, _ in v) >= 23 and len(v) >= 20}
+        _CACHE_GIORNI[k] = completi
+    return _CACHE_GIORNI[k]
+
+
+def _giorno_di(d, i):
+    return quando(d["tempi"][i])[1].date()
+
+
+def estremo_giorno(d, i, f, prima=0):
+    g = _giorno_di(d, i) - __import__("datetime").timedelta(days=prima)
+    idx = giorni_locali(d).get(g)
+    if not idx:
+        raise IndexError("giornata incompleta")
+    return f(d["T2"][idx] - 273.15, axis=0)
+
+
+def frames_giorno(d, serve_prima=False):
+    """Una mappa per giorno, alle 12 italiane (o all'ora piu' vicina), solo per le giornate complete."""
+    gg = giorni_locali(d)
+    out = []
+    for g, idx in sorted(gg.items()):
+        if serve_prima and (g - __import__("datetime").timedelta(days=1)) not in gg:
+            continue
+        out.append(min(idx, key=lambda i: abs(quando(d["tempi"][i])[1].hour - 12)))
+    return out
+
+
+PARAMETRI += [
+    {"id": "tmax_giorno", "titolo": "Temperatura massima della giornata", "unita": "°C",
+     "calcola": lambda d, i: estremo_giorno(d, i, np.max), "frames": lambda d: frames_giorno(d),
+     "cmap": "RdYlBu_r", "limiti": "auto", "passo": 24, "inizio": 0, "isolinee": True, "giornata": True,
+     "nota": "la temperatura più alta a 2 m tra mezzanotte e mezzanotte (ora italiana) del giorno indicato"},
+    {"id": "tmin_giorno", "titolo": "Temperatura minima della giornata", "unita": "°C",
+     "calcola": lambda d, i: estremo_giorno(d, i, np.min), "frames": lambda d: frames_giorno(d),
+     "cmap": "RdYlBu_r", "limiti": "auto", "passo": 24, "inizio": 0, "isolinee": True, "giornata": True,
+     "nota": "la temperatura più bassa a 2 m tra mezzanotte e mezzanotte (ora italiana) del giorno indicato"},
+    {"id": "delta_tmax", "titolo": "Variazione della massima rispetto al giorno prima", "unita": "°C",
+     "calcola": lambda d, i: estremo_giorno(d, i, np.max) - estremo_giorno(d, i, np.max, 1), "frames": lambda d: frames_giorno(d, True),
+     "cmap": "RdBu_r", "limiti": (-10, 10), "passo": 24, "inizio": 0, "giornata": True,
+     "nota": "massima del giorno indicato meno massima del giorno prima: rosso = pomeriggio più caldo, blu = più freddo"},
+    {"id": "delta_tmin", "titolo": "Variazione della minima rispetto al giorno prima", "unita": "°C",
+     "calcola": lambda d, i: estremo_giorno(d, i, np.min) - estremo_giorno(d, i, np.min, 1), "frames": lambda d: frames_giorno(d, True),
+     "cmap": "RdBu_r", "limiti": (-10, 10), "passo": 24, "inizio": 0, "giornata": True,
+     "nota": "minima del giorno indicato meno minima del giorno prima: rosso = notte più mite, blu = più fredda"},
+]
+
 for _p in PARAMETRI:
     _p.setdefault("unita_dato", _p["unita"])
     _p.setdefault("etichetta_dato", _p["titolo"])
     _p.setdefault("scala", 10)
+    # stesse scale di colore della pagina "Mappe dei modelli"
+    if _p.get("cmap") == "RdYlBu_r" and _p.get("unita") == "°C":
+        _p["temp_mn"] = True
+    elif _p.get("cmap") == "Greys":
+        _p.update(cmap=CMAP_NUVOLE_MN, livelli=list(range(0, 101, 10)))
+    elif _p["id"] == "umidita":
+        _p.update(cmap=CMAP_UMIDO_MN, limiti=(0, 100), livelli=list(range(0, 101, 10)))
+    elif _p["id"] == "vento":
+        _p.update(livelli=[0, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 90, 110], limiti=(0, 110))
+    elif _p["id"].startswith("raffiche") or _p["id"] == "vento_max24":
+        _p.update(livelli=[0, 10, 20, 30, 40, 50, 60, 70, 80, 100, 120, 140], limiti=(0, 140))
 
 
 # ---------------------------------------------------------------- utilita' di calcolo e disegno
@@ -902,10 +987,10 @@ def rilievo_rgb(sub, passo, lon_ini, lat_ini):
     hs = np.clip(np.cos(zen) * np.cos(pend) + np.sin(zen) * np.sin(pend) * np.cos(az - esp), 0, 1)
     piano = np.cos(zen)
     quota = np.clip(z / 1600.0, 0, 1)
-    basso = np.array([0.93, 0.95, 0.90])
-    alto = np.array([0.84, 0.78, 0.68])
+    basso = np.array([1.0, 1.0, 1.0])            # terra bianca come nelle "Mappe dei modelli" del sito
+    alto = np.array([0.93, 0.93, 0.93])
     base = basso[None, None, :] * (1 - quota[..., None]) + alto[None, None, :] * quota[..., None]
-    base = np.where((z <= 0)[..., None], np.array([0.80, 0.88, 0.96])[None, None, :], base)
+    base = np.where((z <= 0)[..., None], np.array(COLORE_MARE_MN)[None, None, :], base)
     ombra = np.clip((piano - hs) / piano, 0, 1) * 0.42     # versante in ombra: nero trasparente
     luce = np.clip((hs - piano) / (1 - piano), 0, 1) * 0.22  # versante illuminato: bianco trasparente
     ov = np.zeros(z.shape + (4,))
@@ -1069,10 +1154,33 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
             cb.set_label(p["unita"])
     else:
         vmin, vmax = lim[p["id"]] if p.get("limiti") == "auto" else p.get("limiti")
-        ax.pcolormesh(lon, lat, z, cmap=p["cmap"], vmin=vmin, vmax=vmax, shading="auto" if np.isnan(z).any() else "gouraud", zorder=1)
-        sm = mcm.ScalarMappable(norm=mcolors.Normalize(vmin, vmax), cmap=p["cmap"])
-        cb = fig.colorbar(sm, cax=cax, extend="both" if p.get("limiti") != "auto" else "neither")
-        cb.set_label(p["unita"])
+        if p.get("temp_mn"):
+            # temperature: colore assoluto (stesso grado = stesso colore in tutte le mappe del sito), un gradino per grado
+            passo_t = 1.0 if vmax - vmin <= 24 else 2.0
+            liv = np.arange(np.floor(vmin), np.ceil(vmax) + passo_t / 2, passo_t)
+            if len(liv) < 3:
+                liv = np.arange(np.floor(vmin) - 1, np.ceil(vmax) + 1.5, 1.0)
+            cmap_t = CMAP_TEMP_MN
+            colori = cmap_t((0.5 * (liv[:-1] + liv[1:]) - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0]))
+            cm_d = mcolors.ListedColormap(colori)
+            cm_d.set_under(cmap_t((liv[0] - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0])))
+            cm_d.set_over(cmap_t((liv[-1] - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0])))
+            norma = mcolors.BoundaryNorm(liv, cm_d.N)
+            ax.contourf(lon, lat, z, levels=liv, cmap=cm_d, norm=norma, extend="both", alpha=0.92, zorder=1)
+            sm = mcm.ScalarMappable(norm=norma, cmap=cm_d)
+            cb = fig.colorbar(sm, cax=cax, extend="both")
+        elif p.get("livelli"):
+            liv = np.array(p["livelli"], dtype=float)
+            cmap_l = matplotlib.colormaps[p["cmap"]] if isinstance(p["cmap"], str) else p["cmap"]
+            norma = mcolors.BoundaryNorm(liv, cmap_l.N, extend="max")
+            ax.contourf(lon, lat, np.clip(z, liv[0], None), levels=liv, cmap=cmap_l, norm=norma, extend="max", alpha=0.92, zorder=1)
+            sm = mcm.ScalarMappable(norm=norma, cmap=cmap_l)
+            cb = fig.colorbar(sm, cax=cax, extend="max")
+        else:
+            ax.pcolormesh(lon, lat, z, cmap=p["cmap"], vmin=vmin, vmax=vmax, shading="auto" if np.isnan(z).any() else "gouraud", zorder=1)
+            sm = mcm.ScalarMappable(norm=mcolors.Normalize(vmin, vmax), cmap=p["cmap"])
+            cb = fig.colorbar(sm, cax=cax, extend="both" if p.get("limiti") != "auto" else "neither")
+        cb.set_label(p["unita"], fontweight="bold")
         cb.ax.tick_params(labelsize=8.5)
         if p.get("isolinee") and p.get("limiti") == "auto":
             passo = passo_isolinee(vmin, vmax)
@@ -1122,7 +1230,8 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     dim = max(10, min(20, spazio * 72 / (0.58 * len(tit))))
     x0 = sx / Fw
     fig.text(x0, 1 - 0.36 / Fh, tit, fontsize=dim, fontweight="bold", ha="left", va="center", color="#111111")
-    fig.text(x0, 1 - 0.80 / Fh, f"{gg} {loc.day} {mesi[loc.month - 1]}, ore {loc:%H:%M}", fontsize=13, ha="left", va="center", color="#222222")
+    quando_txt = f"{gg} {loc.day} {mesi[loc.month - 1]}" + (" · giornata intera" if p.get("giornata") else f", ore {loc:%H:%M}")
+    fig.text(x0, 1 - 0.80 / Fh, quando_txt, fontsize=13, ha="left", va="center", color="#222222")
     fig.text(xr, 1 - 0.36 / Fh, f"WRF {etichetta}", fontsize=16, fontweight="bold", ha="right", va="center", color="#1d4e89")
     fig.text(xr, 1 - 0.80 / Fh, f"+{ore}h", fontsize=13, fontweight="bold", ha="right", va="center", color="#555555")
     nota = p.get("nota", "")
@@ -1305,7 +1414,12 @@ def main():
             sys.exit(f"mancano i risultati di {dom}")
         n = len(d["tempi"])
         parametri = [p for p in PARAMETRI if p.get("serve") is None or p["serve"] in d]
-        frames = {p["id"]: [i for i in range(p["inizio"], n, p["passo"])] for p in parametri}
+        frames = {}
+        for p in parametri:
+            try:
+                frames[p["id"]] = p["frames"](d) if "frames" in p else [i for i in range(p["inizio"], n, p["passo"])]
+            except (KeyError, IndexError):
+                frames[p["id"]] = []
         parametri = [p for p in parametri if frames[p["id"]]]
         # un parametro che chiede campi assenti (es. nel WRF corretto, che ha solo i campi principali) si salta
         buoni = []
