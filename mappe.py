@@ -1226,8 +1226,8 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     gg = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"][loc.weekday()]
     mesi = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
     tit = p["titolo"]
-    spazio = Fw - sx - 0.2 - 1.5     # pollici disponibili per il titolo a sinistra di "WRF x km"
-    dim = max(10, min(20, spazio * 72 / (0.58 * len(tit))))
+    spazio = Fw - sx - 0.2 - 2.1     # pollici disponibili per il titolo a sinistra di "WRF x km"
+    dim = max(10, min(20, spazio * 72 / (0.64 * len(tit))))
     x0 = sx / Fw
     fig.text(x0, 1 - 0.36 / Fh, tit, fontsize=dim, fontweight="bold", ha="left", va="center", color="#111111")
     quando_txt = f"{gg} {loc.day} {mesi[loc.month - 1]}" + (" · giornata intera" if p.get("giornata") else f", ore {loc:%H:%M}")
