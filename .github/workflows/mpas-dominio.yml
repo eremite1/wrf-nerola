@@ -123,8 +123,9 @@ jobs:
           cp lazio.static.nc lazio.graph.info lazio.graph.info.part.4 punti.txt /home/runner/mpas-dominio/
 
       - name: Anteprima del rilievo sugli esagoni
+        continue-on-error: true
         run: |
-          pip install -q matplotlib 2>/dev/null || pip install -q --break-system-packages matplotlib
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-matplotlib
           python3 - <<'EOF'
           import netCDF4, numpy as np, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
           d = netCDF4.Dataset("/home/runner/mpas-dominio/lazio.static.nc")
