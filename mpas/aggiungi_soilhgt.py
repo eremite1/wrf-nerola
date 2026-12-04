@@ -23,7 +23,8 @@ def scrivi_record(dati):
     return struct.pack(">i", len(dati)) + dati + struct.pack(">i", len(dati))
 
 
-for nome in sys.argv[1:]:
+modello = None          # SOILHGT del primo istante, da riusare dove ECMWF non da' il geopotenziale del suolo
+for nome in sorted(sys.argv[1:]):
     b = open(nome, "rb").read()
     p, gruppi = 0, []
     while p < len(b):
@@ -37,13 +38,20 @@ for nome in sys.argv[1:]:
         print(nome, "ha gia' SOILHGT")
         continue
     if "SOILGEO" not in campi:
-        sys.exit(f"ERRORE: in {nome} non c'e' SOILGEO")
+        if modello is None:
+            sys.exit(f"ERRORE: in {nome} non c'e' SOILGEO")
+        h0 = bytearray(modello[1])
+        h0[0:24] = gruppi[0][1][0:24]          # stessa data degli altri campi del file
+        open(nome, "ab").write(b"".join(scrivi_record(x) for x in (modello[0], bytes(h0), modello[2], modello[3], modello[4])))
+        print(nome, "SOILHGT copiato dal primo istante")
+        continue
     g = gruppi[campi.index("SOILGEO")]
     h = bytearray(g[1])
     h[60:69] = b"SOILHGT  "
     h[69:94] = b"m".ljust(25)
     h[94:140] = b"Terrain field of source analysis".ljust(46)
     dati = np.frombuffer(g[4], dtype=">f4") / G
-    nuovo = b"".join(scrivi_record(x) for x in (g[0], bytes(h), g[2], g[3], dati.astype(">f4").tobytes()))
+    modello = (g[0], bytes(h), g[2], g[3], dati.astype(">f4").tobytes())
+    nuovo = b"".join(scrivi_record(x) for x in modello)
     open(nome, "ab").write(nuovo)
     print(nome, "SOILHGT aggiunto: quota da", round(float(dati.min())), "a", round(float(dati.max())), "m")
