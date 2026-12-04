@@ -47,7 +47,7 @@ for f in file:
     campi["V10"].append(regolare(v["v10"][0]))
     campi["MSLP"].append(regolare(v["mslp"][0] / 100))
     campi["PIOGGIA"].append(regolare(v["rainnc"][0] + (v["rainc"][0] if "rainc" in v else 0)))
-    campi["NUVOLE"].append(regolare(v["cldfrac_tot_p"][0] if "cldfrac_tot_p" in v else v["cldfrac_low_UPP"][0]) if ("cldfrac_tot_p" in v or "cldfrac_low_UPP" in v) else np.full(GLA.shape, np.nan, "float32"))
+    campi["NUVOLE"].append(regolare(v["cldfrac_tot_UPP"][0]) if "cldfrac_tot_UPP" in v else np.full(GLA.shape, np.nan, "float32"))
     campi["RAFFICA"].append(np.full(GLA.shape, np.nan, "float32"))
     d.close()
 np.savez_compressed(os.path.join(usc, "mpas_tutto.npz"), tempi=np.array(tempi), lat=glat, lon=glon, ter=regolare(ter),
