@@ -1,0 +1,148 @@
+name: "MPAS · previsione"
+run-name: "MPAS Lazio 3 km: previsione di ${{ inputs.ore || 48 }} ore da ECMWF"
+# Previsione con MPAS-Atmosphere ad area limitata (esagoni di 3 km sul Lazio), partendo dagli stessi dati ECMWF del WRF.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ore:
+        description: "ore di previsione"
+        default: "48"
+      corsa:
+        description: "corsa ECMWF AAAAMMGGHH (vuoto = l'ultima)"
+        default: ""
+
+concurrency:
+  group: mpas-previsione
+  cancel-in-progress: false
+
+jobs:
+  previsione:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    env:
+      ORE: ${{ inputs.ore || 48 }}
+      UCX_TLS: sm,self,tcp
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Programmi necessari
+        run: |
+          for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 cdo libeccodes-tools tcsh mpich \
+            libnetcdf-dev libnetcdff-dev libpng-dev zlib1g-dev python3-numpy python3-netcdf4 python3-scipy python3-matplotlib python3-requests
+
+      - name: Recupero MPAS, dominio e ungrib
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/mpas-install
+          key: mpas-arm-v1-cerca
+          restore-keys: mpas-arm-v1-
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/mpas-dominio
+          key: mpas-dominio-v1-cerca
+          restore-keys: mpas-dominio-v1-
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/wrf-install
+          key: wrf-arm-v1-cerca
+          restore-keys: wrf-arm-v1-
+          fail-on-cache-miss: true
+
+      - name: Corsa ECMWF e dati
+        run: |
+          if [ -n "${{ inputs.corsa }}" ]; then C="${{ inputs.corsa }}"; else C=$(python3 scarica_ecmwf.py --trova --ore "$ORE"); fi
+          echo "CORSA=$C" >> $GITHUB_ENV
+          echo "corsa $C, $ORE ore"
+          python3 scarica_ecmwf.py --corsa "$C" --ore "$ORE" --out /home/runner/grezzi
+          bash prepara_grib.sh /home/runner/grezzi /home/runner/finali "$ORE"
+          rm -rf /home/runner/grezzi
+
+      - name: ungrib (dati ECMWF nel formato intermedio)
+        run: |
+          mkdir -p /home/runner/ug && cd /home/runner/ug
+          cp -L /home/runner/wrf-install/WPS/ungrib.exe /home/runner/wrf-install/WPS/link_grib.csh .
+          cp "$GITHUB_WORKSPACE/Vtable.ECMWF01" Vtable
+          S=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}" +%Y-%m-%d_%H:00:00)
+          E=$(date -u -d "${CORSA:0:8} ${CORSA:8:2} + $ORE hours" +%Y-%m-%d_%H:00:00)
+          echo "START=$S" >> $GITHUB_ENV; echo "END=$E" >> $GITHUB_ENV
+          printf "&share\n wrf_core='ARW', max_dom=1, start_date='%s', end_date='%s', interval_seconds=10800,\n/\n&ungrib\n out_format='WPS', prefix='FILE',\n/\n" "$S" "$E" > namelist.wps
+          ./link_grib.csh /home/runner/finali/*.grib2
+          ./ungrib.exe > ungrib.log 2>&1 || true
+          grep -q "Successful completion" ungrib.log || { tail -40 ungrib.log; exit 1; }
+          ls FILE:* | wc -l
+          rm -rf /home/runner/finali
+
+      - name: Condizioni iniziali e ai bordi (init_atmosphere)
+        run: |
+          mkdir -p /home/runner/run && cd /home/runner/run
+          cp -aL /home/runner/mpas-install/run/. .
+          cp -L /home/runner/mpas-install/bin/init_atmosphere_model /home/runner/mpas-install/bin/atmosphere_model .
+          cp /home/runner/mpas-dominio/lazio.static.nc /home/runner/mpas-dominio/lazio.graph.info.part.4 .
+          ln -sf /home/runner/ug/FILE:* .
+          I="python3 $GITHUB_WORKSPACE/mpas/imposta.py"
+          cp namelist.init_atmosphere ni.orig; cp streams.init_atmosphere si.orig
+          # 1) condizioni iniziali
+          $I namelist namelist.init_atmosphere init_case=7 start_time="'${START}'" stop_time="'${END}'" \
+             nvertlevels=55 nsoillevels=4 nfglevels=38 nfgsoillevels=4 ztop=30000.0 \
+             met_prefix="'FILE'" sfc_prefix="'FILE'" fg_interval=10800 \
+             static_interp=false native_gwd_static=false vertical_grid=true met_interp=true input_sst=false frac_seaice=true \
+             blend_bdy_terrain=true block_decomp_file_prefix="'lazio.graph.info.part.'"
+          $I stream streams.init_atmosphere input filename_template=lazio.static.nc
+          $I stream streams.init_atmosphere output filename_template=lazio.init.nc
+          mpiexec -n 4 ./init_atmosphere_model || { tail -40 log.init_atmosphere.0000.out; exit 1; }
+          tail -5 log.init_atmosphere.0000.out; ls -la lazio.init.nc
+          # 2) condizioni ai bordi ogni 3 ore
+          cp ni.orig namelist.init_atmosphere; cp si.orig streams.init_atmosphere
+          $I namelist namelist.init_atmosphere init_case=9 start_time="'${START}'" stop_time="'${END}'" \
+             nvertlevels=55 nsoillevels=4 nfglevels=38 nfgsoillevels=4 ztop=30000.0 \
+             met_prefix="'FILE'" fg_interval=10800 \
+             static_interp=false native_gwd_static=false vertical_grid=false met_interp=true input_sst=false frac_seaice=false \
+             blend_bdy_terrain=false block_decomp_file_prefix="'lazio.graph.info.part.'"
+          $I stream streams.init_atmosphere input filename_template=lazio.init.nc
+          $I stream streams.init_atmosphere output filename_template=nessuno.nc output_interval=none
+          $I stream streams.init_atmosphere lbc output_interval=3:00:00
+          mpiexec -n 4 ./init_atmosphere_model || { tail -40 log.init_atmosphere.0000.out; exit 1; }
+          ls lbc.*.nc | wc -l
+          rm -f FILE:*
+
+      - name: Modello (atmosphere_model)
+        run: |
+          cd /home/runner/run
+          I="python3 $GITHUB_WORKSPACE/mpas/imposta.py"
+          DT=18.0
+          $I namelist namelist.atmosphere time_integration_order=2 dt=$DT start_time="'${START}'" run_duration="'$((ORE/24))_$(printf %02d $((ORE%24))):00:00'" \
+             len_disp=3000.0 apply_lbcs=true physics_suite="'convection_permitting'" \
+             radtlw_interval="'00:30:00'" radtsw_interval="'00:30:00'" block_decomp_file_prefix="'lazio.graph.info.part.'"
+          $I stream streams.atmosphere input filename_template=lazio.init.nc
+          $I stream streams.atmosphere restart output_interval=none
+          $I stream streams.atmosphere output output_interval=none
+          $I stream streams.atmosphere diagnostics output_interval=1:00:00
+          $I stream streams.atmosphere lbc_in input_interval=3:00:00
+          grep -E "config_(dt|start_time|run_duration|apply_lbcs|physics_suite|len_disp)" namelist.atmosphere
+          ulimit -s unlimited || true
+          T0=$(date +%s)
+          mpiexec -n 4 ./atmosphere_model || { tail -60 log.atmosphere.0000.out; exit 1; }
+          echo "tempo di calcolo: $(( ($(date +%s) - T0) / 60 )) minuti"
+          tail -8 log.atmosphere.0000.out
+          ls diag.*.nc | wc -l
+
+      - name: Sulla griglia regolare e mappe di prova
+        run: |
+          python3 mpas/su_griglia.py /home/runner/run /home/runner/mpas-dominio/lazio.static.nc /home/runner/uscita
+          echo "$CORSA" > /home/runner/uscita/corsa.txt
+          ls -la /home/runner/uscita
+
+      - name: Risultati
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpas-previsione
+          retention-days: 7
+          path: |
+            /home/runner/uscita
+            /home/runner/run/log.*.0000.out
+            /home/runner/ug/ungrib.log
