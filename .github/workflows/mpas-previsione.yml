@@ -17,11 +17,40 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  dati:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      corsa: ${{ steps.c.outputs.corsa }}
+    env:
+      ORE: ${{ inputs.ore || 48 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Programmi
+        run: |
+          for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 cdo libeccodes-tools python3-requests
+      - name: Corsa ECMWF e dati
+        id: c
+        run: |
+          if [ -n "${{ inputs.corsa }}" ]; then C="${{ inputs.corsa }}"; else C=$(python3 scarica_ecmwf.py --trova --ore "$ORE"); fi
+          echo "corsa=$C" >> $GITHUB_OUTPUT
+          echo "corsa $C, $ORE ore"
+          python3 scarica_ecmwf.py --corsa "$C" --ore "$ORE" --out /home/runner/grezzi
+          bash prepara_grib.sh /home/runner/grezzi /home/runner/finali "$ORE"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mpas-dati
+          path: /home/runner/finali
+          retention-days: 1
+
   previsione:
+    needs: dati
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 300
     env:
       ORE: ${{ inputs.ore || 48 }}
+      CORSA: ${{ needs.dati.outputs.corsa }}
       UCX_TLS: sm,self,tcp
     steps:
       - uses: actions/checkout@v4
@@ -29,7 +58,7 @@ jobs:
       - name: Programmi necessari
         run: |
           for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 cdo libeccodes-tools tcsh mpich \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 tcsh mpich \
             libnetcdf-dev libnetcdff-dev libpng-dev zlib1g-dev python3-numpy python3-netcdf4 python3-scipy python3-matplotlib python3-requests
 
       - name: Recupero MPAS, dominio e ungrib
@@ -52,14 +81,10 @@ jobs:
           restore-keys: wrf-arm-v1-
           fail-on-cache-miss: true
 
-      - name: Corsa ECMWF e dati
-        run: |
-          if [ -n "${{ inputs.corsa }}" ]; then C="${{ inputs.corsa }}"; else C=$(python3 scarica_ecmwf.py --trova --ore "$ORE"); fi
-          echo "CORSA=$C" >> $GITHUB_ENV
-          echo "corsa $C, $ORE ore"
-          python3 scarica_ecmwf.py --corsa "$C" --ore "$ORE" --out /home/runner/grezzi
-          bash prepara_grib.sh /home/runner/grezzi /home/runner/finali "$ORE"
-          rm -rf /home/runner/grezzi
+      - uses: actions/download-artifact@v4
+        with:
+          name: mpas-dati
+          path: /home/runner/finali
 
       - name: ungrib (dati ECMWF nel formato intermedio)
         run: |
