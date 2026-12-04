@@ -36,7 +36,7 @@ jobs:
       - name: PnetCDF (scrittura parallela dei file, serve a MPAS)
         run: |
           mkdir -p "$SRC"; cd "$SRC"
-          curl -sL --fail --retry 3 -o pnetcdf.tar.gz "https://parallel-netcdf.github.io/Release/pnetcdf-${PNETCDF_VER}.tar.gz"
+          curl -sL --fail --retry 3 -o pnetcdf.tar.gz "https://github.com/Parallel-NetCDF/PnetCDF/releases/download/checkpoint.${PNETCDF_VER}/pnetcdf-${PNETCDF_VER}.tar.gz" || curl -sL --fail --retry 3 -o pnetcdf.tar.gz "https://parallel-netcdf.github.io/Release/pnetcdf-${PNETCDF_VER}.tar.gz"; file pnetcdf.tar.gz
           tar -xzf pnetcdf.tar.gz
           cd "pnetcdf-${PNETCDF_VER}"
           ./configure --prefix="$INSTALL/pnetcdf" MPICC=mpicc MPICXX=mpicxx MPIF77=mpif77 MPIF90=mpif90 \
