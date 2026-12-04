@@ -152,6 +152,8 @@ jobs:
           printf "sst\nxice\n" > stream_list.atmosphere.surface
           printf "%s\n" t2m q2 u10 v10 mslp rainnc rainc snownc graupelnc refl10cm_max cldfrac_low_UPP cldfrac_mid_UPP \
             cldfrac_high_UPP cldfrac_tot_UPP skintemp hpbl swdnb precipw > stream_list.atmosphere.diagnostics
+          for f in $(grep -o 'stream_list\.atmosphere\.[A-Za-z_0-9]*' streams.atmosphere | sort -u); do [ -s "$f" ] || echo xtime > "$f"; done
+          grep -n "output_interval" streams.atmosphere
           $I stream streams.atmosphere input filename_template=lazio.init.nc
           $I stream streams.atmosphere restart output_interval=none
           $I stream streams.atmosphere output output_interval=none
