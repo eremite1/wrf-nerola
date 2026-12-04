@@ -1,0 +1,93 @@
+name: "MPAS · compila"
+run-name: "MPAS: compilazione di init_atmosphere e atmosphere su ARM"
+# Secondo modello del sito (4 dicembre 2026): MPAS-Atmosphere dell'NCAR in modalita' "area limitata" sul Lazio.
+# Questo flusso compila una volta sola i due programmi (preparazione dei dati e modello) e li salva nella cache.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  compila:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    env:
+      MPAS_TAG: v8.3.1
+      PNETCDF_VER: "1.14.0"
+      SRC: /home/runner/mpas-src
+      INSTALL: /home/runner/mpas-install
+      NC: /home/runner/netcdf-combinato
+    steps:
+      - name: Programmi di sistema
+        run: |
+          for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 \
+            gfortran gcc g++ make m4 perl file mpich libmpich-dev \
+            libnetcdf-dev libnetcdff-dev netcdf-bin git
+          mpif90 --version | head -1
+
+      - name: Cartella netCDF unita
+        run: |
+          MULTI=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
+          mkdir -p "$NC/include" "$NC/lib"
+          ln -sf /usr/include/netcdf* "$NC/include/"
+          ln -sf /usr/lib/$MULTI/libnetcdf* "$NC/lib/"
+          ls "$NC/lib" | head
+
+      - name: PnetCDF (scrittura parallela dei file, serve a MPAS)
+        run: |
+          mkdir -p "$SRC"; cd "$SRC"
+          curl -sL --fail --retry 3 -o pnetcdf.tar.gz "https://parallel-netcdf.github.io/Release/pnetcdf-${PNETCDF_VER}.tar.gz"
+          tar -xzf pnetcdf.tar.gz
+          cd "pnetcdf-${PNETCDF_VER}"
+          ./configure --prefix="$INSTALL/pnetcdf" MPICC=mpicc MPICXX=mpicxx MPIF77=mpif77 MPIF90=mpif90 \
+            --disable-cxx --enable-shared=no > configure.log 2>&1 || { tail -40 configure.log; exit 1; }
+          make -j4 > make.log 2>&1 || { tail -40 make.log; exit 1; }
+          make install > install.log 2>&1
+          ls "$INSTALL/pnetcdf/lib"
+
+      - name: Sorgente di MPAS
+        run: |
+          cd "$SRC"
+          git clone -q --depth 1 --branch "$MPAS_TAG" https://github.com/MPAS-Dev/MPAS-Model.git MPAS
+          cd MPAS && git log -1 --format='%h %ci'
+
+      - name: Compila init_atmosphere (prepara griglia, dati iniziali e ai bordi)
+        run: |
+          cd "$SRC/MPAS"
+          export NETCDF="$NC" PNETCDF="$INSTALL/pnetcdf"
+          make -j4 gfortran CORE=init_atmosphere PRECISION=single AUTOCLEAN=true > init.log 2>&1 || { tail -60 init.log; exit 1; }
+          ls -la init_atmosphere_model
+
+      - name: Compila atmosphere (il modello vero e proprio)
+        run: |
+          cd "$SRC/MPAS"
+          export NETCDF="$NC" PNETCDF="$INSTALL/pnetcdf"
+          make -j4 gfortran CORE=atmosphere PRECISION=single AUTOCLEAN=true > atm.log 2>&1 || { tail -60 atm.log; exit 1; }
+          ls -la atmosphere_model
+
+      - name: Raccolgo programmi e tabelle
+        run: |
+          mkdir -p "$INSTALL/bin" "$INSTALL/run"
+          cd "$SRC/MPAS"
+          cp -L init_atmosphere_model atmosphere_model build_tables 2>/dev/null "$INSTALL/bin/" || cp -L init_atmosphere_model atmosphere_model "$INSTALL/bin/"
+          # tabelle della fisica e file di configurazione di esempio
+          cp -L src/core_atmosphere/physics/physics_wrf/files/* "$INSTALL/run/" 2>/dev/null || true
+          find . -maxdepth 1 -name 'namelist.*' -o -maxdepth 1 -name 'streams.*' | xargs -r cp -t "$INSTALL/run/"
+          cp -L *.TBL *.DBL *DATA* "$INSTALL/run/" 2>/dev/null || true
+          ls "$INSTALL/run" | head -60
+          du -sh "$INSTALL"
+
+      - name: Salvo MPAS compilato
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/mpas-install
+          key: mpas-arm-v1-${{ github.run_id }}
+
+      - name: Log (solo se qualcosa va storto)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-compilazione-mpas
+          path: |
+            /home/runner/mpas-src/MPAS/*.log
+            /home/runner/mpas-src/pnetcdf-*/*.log
