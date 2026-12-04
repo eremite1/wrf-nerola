@@ -72,7 +72,11 @@ jobs:
           mkdir -p /home/runner/geog && cd /home/runner/geog
           curl -sL --fail --retry 3 -o geog.tar.gz https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_high_res_mandatory.tar.gz
           tar -xzf geog.tar.gz && rm geog.tar.gz
-          echo "GEOG=$(find /home/runner/geog -maxdepth 3 -type d -name topo_gmted2010_30s | head -1 | xargs dirname)/" >> $GITHUB_ENV
+          G=$(find /home/runner/geog -maxdepth 3 -type d -name topo_gmted2010_30s | head -1 | xargs dirname)
+          # MPAS cerca la copertura del suolo MODIS con questo nome; nel pacchetto del WRF c'e' la versione "con i laghi"
+          [ -d "$G/modis_landuse_20class_30s" ] || ln -s "$G/modis_landuse_20class_30s_with_lakes" "$G/modis_landuse_20class_30s"
+          ls "$G"
+          echo "GEOG=$G/" >> $GITHUB_ENV
 
       - name: Campi fissi (rilievo, suolo, vegetazione) sugli esagoni
         run: |
