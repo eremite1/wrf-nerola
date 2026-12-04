@@ -20,6 +20,8 @@ jobs:
   dominio:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
+    env:
+      UCX_TLS: sm,self,tcp        # MPI usa solo la memoria del computer (niente InfiniBand)
     steps:
       - uses: actions/checkout@v4
 
