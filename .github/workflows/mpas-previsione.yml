@@ -99,6 +99,7 @@ jobs:
           ./ungrib.exe > ungrib.log 2>&1 || true
           grep -q "Successful completion" ungrib.log || { tail -40 ungrib.log; exit 1; }
           ls FILE:* | wc -l
+          python3 "$GITHUB_WORKSPACE/mpas/aggiungi_soilhgt.py" FILE:*
           rm -rf /home/runner/finali
 
       - name: Condizioni iniziali e ai bordi (init_atmosphere)
