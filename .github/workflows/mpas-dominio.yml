@@ -1,0 +1,145 @@
+name: "MPAS · prepara il dominio"
+run-name: "MPAS: griglia esagonale sul Lazio e dati del terreno"
+# Griglia di MPAS sul Lazio (4 dicembre 2026). MPAS non usa un rettangolo come il WRF ma una rete di esagoni:
+#  1. si prende la griglia mondiale a 60 km dell'NCAR;
+#  2. si ritaglia un cerchio di 3000 km di raggio centrato su Nerola;
+#  3. lo si "rimpicciolisce" di 20 volte attorno a Nerola: diventa un cerchio di circa 150 km con esagoni di 3 km;
+#  4. si calcolano rilievo, suolo e vegetazione con gli stessi dati geografici del WRF.
+
+on:
+  workflow_dispatch:
+    inputs:
+      raggio_km:
+        description: "raggio del dominio finale in km"
+        default: "150"
+      passo_km:
+        description: "distanza tra gli esagoni in km"
+        default: "3"
+
+jobs:
+  dominio:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Programmi di sistema
+        run: |
+          for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 \
+            gfortran mpich libmpich-dev libnetcdf-dev libnetcdff-dev netcdf-bin metis python3-netcdf4 python3-numpy git
+
+      - name: Recupero MPAS compilato
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/mpas-install
+          key: mpas-arm-v1-cerca
+          restore-keys: mpas-arm-v1-
+          fail-on-cache-miss: true
+
+      - name: Griglia mondiale a 60 km e strumenti per ritagliarla
+        run: |
+          mkdir -p /home/runner/dom && cd /home/runner/dom
+          curl -sL --fail --retry 3 -o mesh.tar.gz https://www2.mmm.ucar.edu/projects/mpas/atmosphere_meshes/x1.163842.tar.gz
+          tar -xzf mesh.tar.gz && rm mesh.tar.gz && ls -la
+          git clone -q --depth 1 https://github.com/MPAS-Dev/MPAS-Limited-Area.git limited
+          git clone -q --depth 1 https://github.com/mgduda/scale_region.git scala
+
+      - name: Ritaglio e rimpicciolimento attorno a Nerola
+        run: |
+          cd /home/runner/dom
+          FATT=$(python3 -c "print(60/float('${{ inputs.passo_km }}'))")
+          R60=$(python3 -c "print(int(float('${{ inputs.raggio_km }}')*1000*$FATT))")
+          printf 'Name: lazio\nType: circle\nPoint: 42.16, 12.79\nradius: %s\n' "$R60" > punti.txt
+          cat punti.txt
+          GRID=$(ls x1.163842*.grid.nc | head -1)
+          python3 limited/create_region punti.txt "$GRID"
+          ls -la
+          python3 scala/scale_region.py lazio.grid.nc lazio_fine.grid.nc "$FATT" 42.16 12.79
+          python3 - <<'EOF'
+          import netCDF4, numpy as np
+          d = netCDF4.Dataset("lazio_fine.grid.nc")
+          la, lo = np.degrees(d["latCell"][:]), np.degrees(d["lonCell"][:])
+          lo = np.where(lo > 180, lo - 360, lo)
+          print("celle:", d.dimensions["nCells"].size, "lat", la.min().round(2), la.max().round(2), "lon", lo.min().round(2), lo.max().round(2))
+          print("distanza media tra esagoni (km):", (np.mean(d["dcEdge"][:]) / 1000).round(2))
+          EOF
+          gpmetis -minconn -contig -niter=200 lazio.graph.info 4 | tail -3
+          ls -la
+
+      - name: Dati geografici (gli stessi del WRF)
+        run: |
+          mkdir -p /home/runner/geog && cd /home/runner/geog
+          curl -sL --fail --retry 3 -o geog.tar.gz https://www2.mmm.ucar.edu/wrf/src/wps_files/geog_high_res_mandatory.tar.gz
+          tar -xzf geog.tar.gz && rm geog.tar.gz
+          echo "GEOG=$(find /home/runner/geog -maxdepth 3 -type d -name topo_gmted2010_30s | head -1 | xargs dirname)/" >> $GITHUB_ENV
+
+      - name: Campi fissi (rilievo, suolo, vegetazione) sugli esagoni
+        run: |
+          cd /home/runner/dom
+          cp /home/runner/mpas-install/bin/init_atmosphere_model .
+          cat > namelist.init_atmosphere <<EOF
+          &nhyd_model
+              config_init_case = 7
+          /
+          &data_sources
+              config_geog_data_path = '$GEOG'
+              config_landuse_data = 'MODIFIED_IGBP_MODIS_NOAH'
+              config_topo_data = 'GMTED2010'
+              config_vegfrac_data = 'MODIS'
+              config_albedo_data = 'MODIS'
+              config_maxsnowalbedo_data = 'MODIS'
+              config_supersample_factor = 1
+          /
+          &preproc_stages
+              config_static_interp = true
+              config_native_gwd_static = true
+              config_native_gwd_gsl_static = false
+              config_vertical_grid = false
+              config_met_interp = false
+              config_input_sst = false
+              config_frac_seaice = false
+          /
+          &decomposition
+              config_block_decomp_file_prefix = 'lazio.graph.info.part.'
+          /
+          EOF
+          cat > streams.init_atmosphere <<'EOF'
+          <streams>
+          <immutable_stream name="input" type="input" filename_template="lazio_fine.grid.nc" input_interval="initial_only" />
+          <immutable_stream name="output" type="output" filename_template="lazio.static.nc" packages="initial_conds" output_interval="initial_only" />
+          <immutable_stream name="surface" type="output" filename_template="x1.sfc_update.nc" filename_interval="none" packages="sfc_update" output_interval="86400" />
+          <immutable_stream name="lbc" type="output" filename_template="lbc.$Y-$M-$D_$h.$m.$s.nc" filename_interval="output_interval" packages="lbcs" output_interval="3:00:00" />
+          </streams>
+          EOF
+          mpiexec -n 4 ./init_atmosphere_model || { tail -40 log.init_atmosphere.0000.out; exit 1; }
+          tail -15 log.init_atmosphere.0000.out
+          ls -la lazio.static.nc
+          mkdir -p /home/runner/mpas-dominio
+          cp lazio.static.nc lazio.graph.info lazio.graph.info.part.4 punti.txt /home/runner/mpas-dominio/
+
+      - name: Anteprima del rilievo sugli esagoni
+        run: |
+          pip install -q matplotlib 2>/dev/null || pip install -q --break-system-packages matplotlib
+          python3 - <<'EOF'
+          import netCDF4, numpy as np, matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+          d = netCDF4.Dataset("/home/runner/mpas-dominio/lazio.static.nc")
+          la, lo = np.degrees(d["latCell"][:]), np.degrees(d["lonCell"][:]); lo = np.where(lo > 180, lo - 360, lo)
+          z = d["ter"][:]
+          plt.figure(figsize=(7, 7)); plt.tricontourf(lo, la, z, 30, cmap="terrain"); plt.colorbar(label="m")
+          plt.plot(12.79, 42.16, "r*"); plt.title(f"MPAS Lazio: {len(z)} esagoni"); plt.savefig("/home/runner/mpas-dominio/anteprima.png", dpi=90)
+          EOF
+
+      - name: Salvo il dominio
+        uses: actions/cache/save@v4
+        with:
+          path: /home/runner/mpas-dominio
+          key: mpas-dominio-v1-${{ github.run_id }}
+
+      - name: Anteprima (da scaricare)
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpas-dominio
+          path: |
+            /home/runner/mpas-dominio/anteprima.png
+            /home/runner/dom/log.init_atmosphere.0000.out
