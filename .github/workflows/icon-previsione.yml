@@ -47,7 +47,7 @@ jobs:
           INIZIO=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00" +%Y-%m-%dT%H:00:00Z)
           FINE=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 +${{ inputs.ore }} hours" +%Y-%m-%dT%H:00:00Z)
           sed "s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/master.tmpl > icon_master.namelist
-          sed "s#@ECRAD@#$ECRAD#" ../icon/nml/nwp.tmpl > NAMELIST_NWP
+          sed "s#@ECRAD@#$ECRAD#;s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/nwp.tmpl > NAMELIST_NWP
           echo "ecrad: $ECRAD"; ls -la . bordi; ldd bin/icon | grep "not found" || echo "librerie ok"
       - name: Fa girare ICON
         working-directory: lavoro
