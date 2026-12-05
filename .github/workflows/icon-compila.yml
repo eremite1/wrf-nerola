@@ -5,6 +5,8 @@ on:
       versione:
         description: "Tag ICON (vuoto = ultimo rilascio pubblico)"
         default: ""
+permissions:
+  contents: write
 jobs:
   compila:
     runs-on: ubuntu-24.04
@@ -13,7 +15,7 @@ jobs:
       - name: Librerie
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq gfortran mpich libmpich-dev libnetcdf-dev libnetcdff-dev libblas-dev liblapack-dev \
+          sudo apt-get install -y -qq gfortran openmpi-bin libopenmpi-dev libnetcdf-dev libnetcdff-dev libblas-dev liblapack-dev \
             libxml2-dev libfyaml-dev libeccodes-dev python3 perl make cmake >/dev/null
       - name: Scarica ICON (open source, gitlab DKRZ)
         run: |
@@ -34,7 +36,7 @@ jobs:
             FCFLAGS="-O2 -g -fallow-argument-mismatch -fbacktrace -ffree-line-length-none -I/usr/include" \
             CFLAGS="-O2 -g" LIBS="-lnetcdff -lnetcdf -llapack -lblas -lfyaml -lxml2 -leccodes -lstdc++" \
             --disable-ocean --disable-jsbach --disable-coupling --disable-art --disable-quincy --disable-openmp \
-            --enable-ecrad --disable-rte-rrtmgp --enable-grib2 --disable-mpi-checks \
+            --enable-ecrad --disable-rte-rrtmgp --enable-grib2 --disable-mpi-checks --disable-yaxt-checks --disable-mpi-gpu \
             || { tail -80 config.log; exit 1; }
       - name: Compila
         working-directory: icon/build
@@ -47,6 +49,12 @@ jobs:
           tar czf icon-bin.tgz -C icon/build bin
           mkdir -p dati; cp -r icon/data icon/run icon/externals/ecrad/data dati/ 2>/dev/null || true
           tar czf icon-dati.tgz dati
+      - name: Salva come release permanente (icon-programma)
+        if: success()
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release create icon-programma -R ${{ github.repository }} --title "ICON compilato (OpenMPI, Ubuntu 24.04)" --notes "Versione $V" icon-bin.tgz icon-dati.tgz \
+          || gh release upload icon-programma -R ${{ github.repository }} icon-bin.tgz icon-dati.tgz --clobber
       - uses: actions/upload-artifact@v4
         if: always()
         with:
