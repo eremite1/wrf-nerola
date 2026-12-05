@@ -19,3 +19,7 @@ rho_snow   rsn
 h_snow     sde
 h_ice      H_ICE
 gz0        fsr
+fr_seaice  FR_SEAICE
+t_ice      T_ICE
+freshsnow  FRESHSNW
+w_i        W_I

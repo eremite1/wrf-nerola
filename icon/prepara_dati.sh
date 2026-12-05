@@ -49,7 +49,9 @@ cdo -s select,name=HHL,h grezzi/*.grib2 hhl.grib2 2>/dev/null || grib_copy -w sh
 cat grezzi/*.grib2 > tutto.grib2
 echo "griglie nei dati:"; cdo -s griddes tutto.grib2 | grep -E "gridtype|gridsize|number|uuid" | sort | uniq -c
 grib_ls -p shortName,gridType,numberOfDataPoints,numberOfGridUsed tutto.grib2 | sort | uniq -c | sort -rn | head -30
-porta tutto.grib2 $GD $OUT/iniziali_${CORSA}.nc
+porta tutto.grib2 $GD tmp_i.nc
+# campi di superficie che il nuovo open data DWD non pubblica: sul Lazio niente ghiaccio marino, neve fresca e acqua intercettata nulle
+cdo -s -f nc4 -z zip_1 merge tmp_i.nc -expr,'FR_SEAICE=T_G*0;T_ICE=T_G;FRESHSNW=T_G*0;W_I=T_G*0' tmp_i.nc $OUT/iniziali_${CORSA}.nc
 cdo -s -f nc4 remapdis,$GB -setgrid,griglia_eu.txt -selname,HHL tutto.grib2 hhl_bordi.nc
 # --- condizioni al contorno
 for f in $(seq 0 $PASSO $ORE); do
