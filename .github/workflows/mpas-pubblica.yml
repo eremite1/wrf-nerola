@@ -1,0 +1,40 @@
+name: "MPAS · pubblica"
+run-name: "MPAS: risultati di una previsione nel ramo mpas-risultati"
+# Copia i risultati di una previsione MPAS (artefatto) nel ramo "mpas-risultati", da cui il sito e le mappe li leggono.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "numero dell'esecuzione di MPAS · previsione"
+        required: true
+  workflow_call:
+    inputs:
+      run_id:
+        type: string
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  pubblica:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mpas-previsione
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: /home/runner/art
+      - name: Nel ramo mpas-risultati
+        run: |
+          find /home/runner/art -type f | head -40
+          mkdir -p /home/runner/ramo && cd /home/runner/ramo
+          git init -q -b mpas-risultati
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp -r /home/runner/art/uscita/. . 2>/dev/null || find /home/runner/art -name '*.npz' -o -name '*.png' -o -name 'corsa.txt' | xargs -I{} cp {} .
+          ls -la
+          git add -A && git commit -qm "MPAS: risultati della corsa $(cat corsa.txt 2>/dev/null)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mpas-risultati
