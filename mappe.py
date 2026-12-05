@@ -1388,6 +1388,8 @@ def main():
     global NOME_FORZANTE, FONTE, DOMINI, PARAMETRI, NOME_MODELLO
     NOME_MODELLO = a.modello
     NOME_FORZANTE, FONTE = a.forzante, FORZANTI[a.forzante]
+    if a.forzante == "MPAS":
+        NOME_FORZANTE = "ECMWF"          # MPAS parte dai dati ECMWF: la "corsa" scritta sulle mappe e' quella di ECMWF
     if a.domini:
         DOMINI = tuple(tuple(y.replace("_", " ") for y in x.split(":")) for x in a.domini.split(","))
     if a.essenziali:
