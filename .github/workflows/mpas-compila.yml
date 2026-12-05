@@ -73,7 +73,7 @@ jobs:
           cp -L init_atmosphere_model atmosphere_model build_tables 2>/dev/null "$MPAS_INST/bin/" || cp -L init_atmosphere_model atmosphere_model "$MPAS_INST/bin/"
           # tabelle della fisica e file di configurazione di esempio
           cp -L src/core_atmosphere/physics/physics_wrf/files/* "$MPAS_INST/run/" 2>/dev/null || true
-          find . -maxdepth 1 -name 'namelist.*' -o -maxdepth 1 -name 'streams.*' | xargs -r cp -t "$MPAS_INST/run/"
+          find . -maxdepth 1 \( -name 'namelist.*' -o -name 'streams.*' -o -name 'stream_list.*' \) | xargs -r cp -t "$MPAS_INST/run/"
           cp -L *.TBL *.DBL *DATA* "$MPAS_INST/run/" 2>/dev/null || true
           ls "$MPAS_INST/run" | head -60
           du -sh "$MPAS_INST"
