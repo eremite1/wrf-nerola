@@ -1,0 +1,13 @@
+name: ICON - consulta il codice sorgente
+on:
+  workflow_dispatch:
+    inputs:
+      cerca: {description: "comandi grep (separati da ;)", default: "grep -n 'test_inter' -r src | head -40"}
+jobs:
+  cerca:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          git clone -q --depth 1 -b icon-2026.10-public https://gitlab.dkrz.de/icon/icon-model.git icon
+          cd icon
+          ${{ inputs.cerca }}
