@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Programmi
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq cdo bzip2 wget >/dev/null && cdo -V 2>&1 | head -2
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cdo bzip2 wget libeccodes-tools >/dev/null && cdo -V 2>&1 | head -2
       - name: Griglia di Zonda
         env: {GH_TOKEN: "${{ github.token }}"}
         run: |
@@ -22,9 +22,11 @@ jobs:
           F=$(printf %03d ${{ inputs.ore }})
           curl -sS -m 40 -o /dev/null -w "DWD http %{http_code} in %{time_total}s\n" https://opendata.dwd.de/weather/nwp/icon-eu/grib/00/t/ || echo "DWD non raggiungibile"
           curl -sS -m 40 -4 -o /dev/null -w "DWD ipv4 http %{http_code} in %{time_total}s\n" https://opendata.dwd.de/ || true
-          esplora() { u=$1; for i in 1 2 3 4 5 6; do echo "== $u"; L=$(curl -s -m 40 https://opendata.dwd.de/$u | grep -o 'href="[^"]*"' | sed 's/href=//;s/"//g' | grep -v '\.\./'); echo "$L" | head -30 | tr '\n' ' '; echo; n=$(echo "$L" | grep '/$' | tail -1); [ -z "$n" ] && break; u=$u$n; done; }
-          esplora weather/nwp/v1/m/icon-eu/p/T/lvt1/150/lv1/74/r/2026-12-05T12%3A00/; esplora weather/nwp/v1/m/icon-eu/p/W_SO/; esplora weather/nwp/v1/m/icon-eu/p/T_G/
-          C=$(for hh in 00 06 12 18; do wget -qO- https://opendata.dwd.de/weather/nwp/icon-eu/grib/$hh/t/ | grep -o "model-level_20[0-9]\{8\}_${F}_74_T" ; done | sed 's/model-level_//;s/_.*//' | sort | tail -1)
+          F=$(printf %03d ${{ inputs.ore }})
+          B=https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/T/lvt1/150/lv1/74/r/
+          for r in $(curl -s -m 60 $B | grep -o 'href="20[^"]*"' | sed 's/href=//;s/"//g;s#/##' | sort -r); do
+            if curl -s -m 60 "$B$r/s/" | grep -q "PT${F}H00M"; then C=$(echo $r | sed 's/%3A00//;s/[-T]//g'); break; fi
+          done
           echo "corsa $C"; [ -n "$C" ] && echo "CORSA=$C" >> $GITHUB_ENV
       - name: Scarica e rimappa
         run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore }} ${{ inputs.passo }} zonda/data/DOM01 uscita

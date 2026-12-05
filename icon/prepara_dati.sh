@@ -3,29 +3,26 @@
 # Uso: prepara_dati.sh CORSA(YYYYMMDDHH) ORE PASSO CARTELLA_GRIGLIA USCITA
 set -e
 CORSA=$1; ORE=$2; PASSO=$3; G=$4; OUT=$5
-HH=${CORSA:8:2}
-BASE=https://opendata.dwd.de/weather/nwp/icon-eu/grib/$HH
-PRE=icon-eu_europe_regular-lat-lon
+# nuova struttura DWD (2026): weather/nwp/v1/m/icon-eu/p/VAR/[lvt1/TIPO/lv1/LIV/]r/CORSA/s/PTxxxH00M.grib2
+B=https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p
+R="${CORSA:0:4}-${CORSA:4:2}-${CORSA:6:2}T${CORSA:8:2}%3A00"
 mkdir -p $OUT grezzi
+ml() { echo "$B/$1/lvt1/150/lv1/$2/r/$R/s/PT$3H00M.grib2"; }
 lista() {  # $1 ora (FFF)
-  f=$1
-  for v in u v w t p qv qc qi qr qs; do for l in $(seq 1 74); do
-    [ "$v" = w ] && continue
-    echo "$BASE/${v}/${PRE}_model-level_${CORSA}_${f}_${l}_${v^^}.grib2.bz2"; done; done
-  for l in $(seq 1 75); do echo "$BASE/w/${PRE}_model-level_${CORSA}_${f}_${l}_W.grib2.bz2"; done
+  for v in U V T P QV QC QI QR QS; do for l in $(seq 1 74); do ml $v $l $1; done; done
+  for l in $(seq 1 75); do ml W $l $1; done
 }
 lista_iniz() {
-  for v in t_g qv_s t_snow w_snow rho_snow h_snow freshsnw fr_ice t_ice h_ice z0 w_i; do
-    echo "$BASE/${v}/${PRE}_single-level_${CORSA}_000_${v^^}.grib2.bz2"; done
-  for l in 0 1 3 9 27 81 243 729; do echo "$BASE/t_so/${PRE}_soil-level_${CORSA}_000_${l}_T_SO.grib2.bz2"; done
-  for l in 0 1 3 9 27 81 243; do
-    echo "$BASE/w_so/${PRE}_soil-level_${CORSA}_000_${l}_W_SO.grib2.bz2"
-    echo "$BASE/w_so_ice/${PRE}_soil-level_${CORSA}_000_${l}_W_SO_ICE.grib2.bz2"; done
-  for l in $(seq 1 75); do echo "$BASE/hhl/${PRE}_time-invariant_${CORSA}_000_${l}_HHL.grib2.bz2"; done
+  for v in T_G QV_S T_SNOW W_SNOW RHO_SNOW H_SNOW FRESHSNW FR_ICE T_ICE H_ICE Z0 W_I SNOWC; do echo "$B/$v/r/$R/s/PT000H00M.grib2"; done
+  for l in 0.0 0.005 0.02 0.06 0.18 0.54 1.62 4.86 14.58; do echo "$B/T_SO/lvt1/106/lv1/$l/r/$R/s/PT000H00M.grib2"; done
+  for l in 0.0 0.01 0.03 0.09 0.27 0.81 2.43 7.29; do
+    echo "$B/W_SO/lvt1/106/lv1/$l/r/$R/s/PT000H00M.grib2"; echo "$B/W_SO_ICE/lvt1/106/lv1/$l/r/$R/s/PT000H00M.grib2"; done
+  for l in $(seq 1 75); do ml HHL $l 000; done
 }
-scarica() {  # file lista -> grezzi/*.grib2
-  xargs -P 24 -n 1 wget -q -P grezzi < $1 || true
-  ls grezzi/*.bz2 >/dev/null 2>&1 && ls grezzi/*.bz2 | xargs -P 8 -n 1 bunzip2 -f
+scarica() {  # file lista -> grezzi/NNNN.grib2 (nomi univoci: sul server si chiamano tutti PTxxx.grib2)
+  n=0; while read u; do n=$((n+1)); echo "$u grezzi/$(printf %05d $n).grib2"; done < $1 > $1.cop
+  xargs -P 24 -n 2 sh -c 'wget -q -O "$1" "$0" || rm -f "$1"' < $1.cop || true
+  echo "scaricati $(ls grezzi | wc -l) su $(wc -l < $1)"
 }
 porta() {  # $1 grib in, $2 griglia icon, $3 nc out
   cdo -s -f nc4 -z zip_1 remapdis,$2 -sellonlatbox,9,17,39,46 $1 $3
@@ -35,8 +32,8 @@ GB=$(ls $G/*_latbc.grid.nc | head -1)
 echo "griglia: $GD  bordi: $GB"
 # --- condizioni iniziali
 lista_iniz > l0.txt; lista 000 >> l0.txt
-rm -rf grezzi/*; scarica l0.txt; echo "iniziali: $(ls grezzi | wc -l) file"
-cat grezzi/*HHL*.grib2 > hhl.grib2
+rm -rf grezzi/*; scarica l0.txt
+cdo -s select,name=HHL,h grezzi/*.grib2 hhl.grib2 2>/dev/null || grib_copy -w shortName=h grezzi/*.grib2 hhl.grib2 || true
 cat grezzi/*.grib2 > tutto.grib2
 porta tutto.grib2 $GD $OUT/iniziali_${CORSA}.nc
 # --- condizioni al contorno
