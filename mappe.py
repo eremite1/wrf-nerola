@@ -1154,6 +1154,9 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     ax = fig.add_axes(AREA_MAPPA)
     cax = fig.add_axes(AREA_LEGENDA)
     ax.set_facecolor(COLORE_MARE_MN)           # come nelle "Mappe dei modelli": niente rilievo ombreggiato
+    if "landmask" in d:                        # terra bianca, mare grigio-azzurro (dove il campo non ha colore)
+        terra = np.where(np.asarray(d["landmask"]) > 0.5, 1.0, np.nan)
+        ax.pcolormesh(lon, lat, terra, cmap=mcolors.ListedColormap(["white"]), vmin=0, vmax=2, shading="auto", zorder=0.5)
     f = ctx["sovra"]
     cl = p.get("classi")
     if cl:
