@@ -19,11 +19,9 @@ jobs:
           unzip -q zonda_lazio.zip -d zonda && ls zonda/data/DOM01
       - name: Ultima corsa ICON-EU disponibile
         run: |
-          for h in 0 6 12 18 24 30; do
-            C=$(date -u -d "-$((h+4)) hours" +%Y%m%d)$(printf %02d $(( ( $(date -u -d "-$((h+4)) hours" +%H) / 6 ) * 6 )))
-            u="https://opendata.dwd.de/weather/nwp/icon-eu/grib/${C:8:2}/t/icon-eu_europe_regular-lat-lon_model-level_${C}_0${{ inputs.ore }}_74_T.grib2.bz2"
-            if wget -q --spider "$u"; then echo "CORSA=$C" >> $GITHUB_ENV; echo "corsa $C"; break; fi
-          done
+          F=$(printf %03d ${{ inputs.ore }})
+          C=$(for hh in 00 06 12 18; do wget -qO- https://opendata.dwd.de/weather/nwp/icon-eu/grib/$hh/t/ | grep -o "model-level_20[0-9]\{8\}_${F}_74_T" ; done | sed 's/model-level_//;s/_.*//' | sort | tail -1)
+          echo "corsa $C"; [ -n "$C" ] && echo "CORSA=$C" >> $GITHUB_ENV
       - name: Scarica e rimappa
         run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore }} ${{ inputs.passo }} zonda/data/DOM01 uscita
       - name: Controllo
