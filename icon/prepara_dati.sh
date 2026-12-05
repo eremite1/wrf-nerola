@@ -35,6 +35,13 @@ porta() {  # $1 grib in, $2 griglia icon di arrivo, $3 nc out
 GD=$(ls $G/*_DOM01.nc | grep -v latbc | grep -v parent | grep -v latlon | head -1)
 GB=$(ls $G/*_latbc.grid.nc | head -1)
 echo "griglia: $GD  bordi: $GB"
+celle() {  # descrizione della griglia delle CELLE (triangoli, nvertex=3) di un file di griglia ICON
+  cdo -s griddes $1 | awk -v out=$2 '/^# gridID/{n++} {print > ("g_" n ".txt")}'
+  for f in g_*.txt; do grep -q "nvertex *= *3" $f && { cp $f $2; break; }; done; rm -f g_*.txt
+  grep -E "gridsize|nvertex" $2
+}
+celle $GD dom.txt; celle $GB latbc.txt
+GD=dom.txt; GB=latbc.txt
 # --- condizioni iniziali
 lista_iniz > l0.txt; lista 000 >> l0.txt
 rm -rf grezzi/*; scarica l0.txt
