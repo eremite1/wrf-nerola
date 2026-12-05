@@ -48,13 +48,13 @@ jobs:
           FINE=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 UTC + ${{ inputs.ore }} hours" +%Y-%m-%dT%H:00:00Z)
           sed "s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/master.tmpl > icon_master.namelist
           sed "s#@ECRAD@#$ECRAD#;s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/nwp.tmpl > NAMELIST_NWP
-          echo "ecrad: $ECRAD"; ls -la . bordi; ldd bin/icon | grep "not found" || echo "librerie ok"
+          echo "ecrad: $ECRAD"; ls -la . bordi; ldd bin/icon | grep -i "mpi\|not found"
       - name: Fa girare ICON
         working-directory: lavoro
         run: |
           ulimit -s unlimited
           export OMP_NUM_THREADS=1 UCX_TLS=self,sm UCX_WARN_UNUSED_ENV_VARS=n
-          timeout 330m mpiexec.mpich -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; cat icon_master.namelist; grep -A3 time_nml NAMELIST_NWP; grep -v backtrace icon.log | grep -B40 -m1 "FINISH" | cut -c1-250; grep -v "backtrace" icon.log | tail -40 | cut -c1-250; grep -i -m5 "signal\|segmentation\|nan" icon.log; grep -n -i "finish\|abort\|error" icon.log | head -30; exit 1; }
+          timeout 330m mpirun --oversubscribe --mca pml ob1 --mca btl self,vader -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; cat icon_master.namelist; grep -A3 time_nml NAMELIST_NWP; grep -v backtrace icon.log | grep -B40 -m1 "FINISH" | cut -c1-250; grep -v "backtrace" icon.log | tail -40 | cut -c1-250; grep -i -m5 "signal\|segmentation\|nan" icon.log; grep -n -i "finish\|abort\|error" icon.log | head -30; exit 1; }
           tail -15 icon.log; ls -la icon_lazio* 
       - uses: actions/upload-artifact@v4
         if: always()
