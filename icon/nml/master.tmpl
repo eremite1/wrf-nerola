@@ -1,0 +1,15 @@
+&master_nml
+ lrestart = .false.
+/
+&master_time_control_nml
+ experimentStartDate = '@INIZIO@'
+ experimentStopDate  = '@FINE@'
+/
+&master_model_nml
+ model_type = 1
+ model_name = 'atm'
+ model_namelist_filename = 'NAMELIST_NWP'
+ model_min_rank = 0
+ model_max_rank = 65535
+ model_inc_rank = 1
+/

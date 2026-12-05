@@ -1,0 +1,21 @@
+# nome interno ICON   nome nel file (ICON-EU DWD rimappato con cdo)
+u          u
+v          v
+w          wz
+temp       t
+pres       pres
+qv         q
+qc         clwmr
+qi         QI
+z_ifc      HHL
+t_g        T_G
+qv_s       QV_S
+t_so       T_SO
+w_so       W_SO
+w_so_ice   W_SO_ICE
+t_snow     T_SNOW
+w_snow     sd
+rho_snow   rsn
+h_snow     sde
+h_ice      H_ICE
+gz0        fsr

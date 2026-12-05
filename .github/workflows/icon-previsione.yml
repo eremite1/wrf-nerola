@@ -1,0 +1,69 @@
+name: ICON-LAM Lazio 2 km - previsione da ICON-EU
+on:
+  workflow_dispatch:
+    inputs:
+      ore: {description: "Ore di previsione", default: "6"}
+      processi: {description: "Processi MPI", default: "4"}
+jobs:
+  icon:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Programmi e librerie
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq cdo bzip2 wget libeccodes-tools python3-eccodes python3-numpy gfortran mpich libmpich-dev \
+            libnetcdf-dev libnetcdff-dev libblas-dev liblapack-dev libxml2-dev libfyaml-dev libeccodes-dev >/dev/null
+      - name: ICON compilato
+        uses: actions/download-artifact@v4
+        with: {name: icon-compilato, run-id: 47539787238, github-token: "${{ github.token }}", path: compilato}
+      - name: Griglia di Zonda
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download icon-griglia -R ${{ github.repository }} -p zonda_lazio.zip
+          unzip -q zonda_lazio.zip -d zonda
+      - name: Ultima corsa ICON-EU disponibile
+        run: |
+          F=$(printf %03d ${{ inputs.ore }})
+          B=https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/T/lvt1/150/lv1/74/r/
+          for r in $(curl -s -m 60 $B | grep -o 'href="20[^"]*"' | sed 's/href=//;s/"//g;s#/##' | sort -r); do
+            if curl -s -m 60 "$B$r/s/" | grep -q "PT${F}H00M"; then C=$(echo $r | sed 's/%3A00//;s/[-T]//g'); break; fi
+          done
+          echo "corsa $C"; echo "CORSA=$C" >> $GITHUB_ENV
+      - name: Dati iniziali e al contorno
+        run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore }} 3 zonda/data/DOM01 dati
+      - name: Prepara la cartella di lavoro
+        run: |
+          W=$PWD/lavoro; mkdir -p $W/bordi; cd $W
+          tar xzf ../compilato/icon-bin.tgz; tar xzf ../compilato/icon-dati.tgz
+          D=../zonda/data/DOM01
+          cp $D/*_DOM01.nc dom.nc 2>/dev/null || cp $(ls $D/*_DOM01.nc | grep -v latbc | head -1) dom.nc
+          cp $(ls $D/*_DOM01_latbc.grid.nc) latbc.grid.nc
+          cp $(ls $D/*external_parameter*.nc) extpar.nc
+          cp ../dati/iniziali_*.nc iniziali.nc; cp ../dati/latbc_*.nc bordi/
+          cp ../icon/nml/map_*.txt .
+          ECRAD=$(dirname $(find $W/dati -name "RADSW*" -o -name "*mcica*" | head -1))
+          INIZIO=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00" +%Y-%m-%dT%H:00:00Z)
+          FINE=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 +${{ inputs.ore }} hours" +%Y-%m-%dT%H:00:00Z)
+          sed "s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/master.tmpl > icon_master.namelist
+          sed "s#@ECRAD@#$ECRAD#" ../icon/nml/nwp.tmpl > NAMELIST_NWP
+          echo "ecrad: $ECRAD"; ls -la . bordi; ldd bin/icon | grep "not found" || echo "librerie ok"
+      - name: Fa girare ICON
+        working-directory: lavoro
+        run: |
+          ulimit -s unlimited
+          export OMP_NUM_THREADS=1
+          timeout 330m mpirun -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; tail -60 icon.log; grep -n -i "finish\|abort\|error" icon.log | head -30; exit 1; }
+          tail -15 icon.log; ls -la icon_lazio* 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon-uscita
+          retention-days: 5
+          if-no-files-found: ignore
+          path: |
+            lavoro/icon_lazio*
+            lavoro/icon.log
+            lavoro/NAMELIST_NWP
+            lavoro/nml.atmo.log

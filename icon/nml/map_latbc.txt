@@ -1,0 +1,9 @@
+u          u
+v          v
+w          wz
+temp       t
+pres       pres
+qv         q
+qc         clwmr
+qi         QI
+z_ifc      HHL

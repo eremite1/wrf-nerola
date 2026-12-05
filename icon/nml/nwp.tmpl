@@ -1,0 +1,186 @@
+&parallel_nml
+ nproma = 32
+ p_test_run = .false.
+ num_io_procs = 0
+ num_restart_procs = 0
+ num_prefetch_proc = 0
+/
+&grid_nml
+ dynamics_grid_filename = 'dom.nc'
+ radiation_grid_filename = ' '
+ lredgrid_phys = .false.
+ l_limited_area = .true.
+ lfeedback = .false.
+/
+&initicon_nml
+ init_mode = 7
+ lread_ana = .false.
+ dwdfg_filename = 'iniziali.nc'
+ ana_varnames_map_file = 'map_ana.txt'
+ ltile_coldstart = .true.
+ ltile_init = .false.
+/
+&limarea_nml
+ itype_latbc = 1
+ dtime_latbc = 10800.
+ latbc_path = './bordi'
+ latbc_filename = 'latbc_<y><m><d><h>.nc'
+ latbc_varnames_map_file = 'map_latbc.txt'
+ latbc_boundary_grid = 'latbc.grid.nc'
+ init_latbc_from_fg = .true.
+/
+&run_nml
+ num_lev = 65
+ dtime = 20.
+ ldynamics = .true.
+ ltransport = .true.
+ iforcing = 3
+ ltestcase = .false.
+ msg_level = 12
+ timers_level = 10
+ check_uuid_gracefully = .true.
+ output = 'nml'
+/
+&io_nml
+ itype_pres_msl = 5
+ itype_rh = 1
+ lmask_boundary = .true.
+/
+&output_nml
+ filetype = 5
+ dom = 1
+ output_bounds = 0., 1000000., 3600.
+ steps_per_file = 1000
+ mode = 1
+ include_last = .true.
+ output_filename = 'icon_lazio'
+ filename_format = '<output_filename>_<datetime2>'
+ ml_varlist = 't_2m','td_2m','rh_2m','u_10m','v_10m','sp_10m','gust10','pres_msl','tot_prec','rain_gsp','snow_gsp','clct','clcl','clcm','clch','t_g','tqv','cape_ml'
+ output_grid = .true.
+ remap = 1
+ reg_lon_def = 11.40, 0.02, 14.20
+ reg_lat_def = 41.25, 0.02, 43.10
+/
+&nwp_phy_nml
+ inwp_gscp = 2
+ inwp_convection = 1
+ lshallowconv_only = .true.
+ inwp_radiation = 4
+ inwp_cldcover = 1
+ inwp_turb = 1
+ inwp_satad = 1
+ inwp_sso = 0
+ inwp_gwd = 0
+ inwp_surface = 1
+ latm_above_top = .true.
+ ldetrain_conv_prec = .true.
+ efdt_min_raylfric = 7200.
+ itype_z0 = 2
+ icapdcycl = 3
+ dt_rad = 720.
+ dt_conv = 120.
+ dt_sso = 120.
+ dt_gwd = 120.
+/
+&radiation_nml
+ irad_o3 = 0
+ irad_aero = 6
+ albedo_type = 2
+ ecrad_data_path = '@ECRAD@'
+/
+&nonhydrostatic_nml
+ iadv_rhotheta = 2
+ ivctype = 2
+ itime_scheme = 4
+ exner_expol = 0.333
+ vwind_offctr = 0.2
+ damp_height = 12250.
+ rayleigh_coeff = 5.0
+ divdamp_order = 24
+ divdamp_type = 32
+ divdamp_fac = 0.004
+ igradp_method = 3
+ l_zdiffu_t = .true.
+ thslp_zdiffu = 0.02
+ thhgtd_zdiffu = 125.
+ htop_moist_proc = 22500.
+ hbot_qvsubstep = 22500.
+/
+&sleve_nml
+ min_lay_thckn = 20.
+ max_lay_thckn = 400.
+ htop_thcknlimit = 14000.
+ top_height = 22000.
+ stretch_fac = 0.65
+ decay_scale_1 = 4000.
+ decay_scale_2 = 2500.
+ decay_exp = 1.2
+ flat_height = 16000.
+/
+&dynamics_nml
+ iequations = 3
+ divavg_cntrwgt = 0.50
+ lcoriolis = .true.
+/
+&transport_nml
+ ivadv_tracer = 3,3,3,3,3,3
+ itype_hlimit = 3,4,4,4,4,4
+ ihadv_tracer = 52,2,2,2,2,2
+ iadv_tke = 0
+/
+&diffusion_nml
+ hdiff_order = 5
+ itype_vn_diffu = 1
+ itype_t_diffu = 2
+ hdiff_efdt_ratio = 24.
+ hdiff_smag_fac = 0.025
+ lhdiff_vn = .true.
+ lhdiff_temp = .true.
+/
+&interpol_nml
+ nudge_zone_width = 10
+ lsq_high_ord = 3
+ l_intp_c2l = .true.
+ l_mono_c2l = .true.
+ support_baryctr_intp = .false.
+/
+&extpar_nml
+ itopo = 1
+ n_iter_smooth_topo = 1
+ heightdiff_threshold = 3000.
+ hgtdiff_max_smooth_topo = 750.
+ extpar_filename = 'extpar.nc'
+/
+&lnd_nml
+ ntiles = 1
+ nlev_snow = 1
+ lmulti_snow = .false.
+ itype_heatcond = 3
+ idiag_snowfrac = 20
+ lsnowtile = .false.
+ lseaice = .true.
+ llake = .true.
+ itype_lndtbl = 4
+ itype_evsl = 4
+ itype_trvg = 3
+ itype_root = 2
+ cwimax_ml = 5.e-4
+ c_soil = 1.25
+ c_soil_urb = 0.5
+/
+&turbdiff_nml
+ tkhmin = 0.5
+ tkmmin = 0.75
+ pat_len = 750.
+ c_diff = 0.2
+ rlam_heat = 10.
+ rat_sea = 0.8
+ ltkesso = .true.
+ frcsmot = 0.2
+ imode_frcsmot = 2
+ alpha1 = 0.125
+ icldm_turb = 1
+ itype_sher = 1
+ ltkeshs = .true.
+ a_hshr = 2.0
+/
