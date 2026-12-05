@@ -225,8 +225,7 @@ def finestra(a, i, n, f):
     return f(a[i - n:i + 1], axis=0)
 
 
-CLASSI_GELO = ["nessuna", "gelo secco (solo acqua ghiacciata)", "brina leggera", "brina diffusa", "gelata forte secca",
-               "gelata forte con brina"]
+CLASSI_GELO = ["nessuna", "gelo secco", "brina leggera", "brina diffusa", "gelo forte secco", "gelo forte+brina"]
 COLORI_GELO = ["#ffffff", "#b39ddb", "#bfe3ff", "#4f9fe6", "#6a3d9a", "#1f3f9a"]
 
 
@@ -1256,10 +1255,12 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     fig.text(xr, 1 - 0.36 / Fh, f"{NOME_MODELLO} {etichetta}", fontsize=16, fontweight="bold", ha="right", va="center", color="#1d4e89")
     fig.text(xr, 1 - 0.80 / Fh, f"+{ore}h", fontsize=13, fontweight="bold", ha="right", va="center", color="#555555")
     nota = p.get("nota", "")
-    ax.text(0.012, 0.018, f"{FONTE} · corsa {NOME_FORZANTE} {c:%d/%m} {c:%H} UTC", transform=ax.transAxes, fontsize=7.5,
+    ax.text(0.012, 0.018, f"{NOME_MODELLO} {etichetta} da {NOME_FORZANTE} · corsa {c:%d/%m} {c:%H} UTC", transform=ax.transAxes, fontsize=7,
             color="#555555", ha="left", va="bottom", zorder=7,
             bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.85, edgecolor="none"))
-    fig.text(x0, 0.08 / Fh, (nota + "\n" if nota else "") + CREDITI, ha="left", va="bottom", fontsize=6.5, color="#8a929c")
+    import textwrap
+    righe = textwrap.wrap(nota, 150) if nota else []
+    fig.text(x0, 0.08 / Fh, "\n".join(righe[:2] + [FONTE + " · " + CREDITI]), ha="left", va="bottom", fontsize=6.3, color="#8a929c")
     pos = ax.get_position()
     layout = {"asse": [round(pos.x0, 5), round(pos.y0, 5), round(pos.width, 5), round(pos.height, 5)],
               "pixel": [int(round(FIG[0] * DPI)), int(round(FIG[1] * DPI))]}
