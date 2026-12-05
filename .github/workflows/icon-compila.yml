@@ -1,0 +1,57 @@
+name: ICON-LAM - compila il modello
+on:
+  workflow_dispatch:
+    inputs:
+      versione:
+        description: "Tag ICON (vuoto = ultimo rilascio pubblico)"
+        default: ""
+jobs:
+  compila:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - name: Librerie
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gfortran mpich libmpich-dev libnetcdf-dev libnetcdff-dev libblas-dev liblapack-dev \
+            libxml2-dev libfyaml-dev libeccodes-dev python3 perl make cmake >/dev/null
+      - name: Scarica ICON (open source, gitlab DKRZ)
+        run: |
+          URL=https://gitlab.dkrz.de/icon/icon-model.git
+          V="${{ inputs.versione }}"
+          if [ -z "$V" ]; then V=$(git ls-remote --tags $URL | grep -o 'refs/tags/icon-20[0-9.]*$' | sed 's#refs/tags/##' | sort -V | tail -1); fi
+          echo "Versione: $V"; echo "V=$V" >> $GITHUB_ENV
+          git clone -q --depth 1 -b "$V" --recursive --shallow-submodules $URL icon
+          ls icon
+      - name: Configura
+        working-directory: icon
+        run: |
+          mkdir -p build && cd build
+          ../configure --help > ../../configure-help.txt || true
+          ../configure CC=mpicc FC=mpif90 \
+            FCFLAGS="-O2 -g -fallow-argument-mismatch -fbacktrace -ffree-line-length-none -I/usr/include" \
+            CFLAGS="-O2 -g" LIBS="-lnetcdff -lnetcdf -llapack -lblas -lfyaml -lxml2 -leccodes" \
+            --disable-ocean --disable-jsbach --disable-coupling --disable-art --disable-quincy --disable-openmp \
+            --enable-ecrad --disable-rte-rrtmgp --enable-grib2 --disable-mpi-checks \
+            || { tail -80 config.log; exit 1; }
+      - name: Compila
+        working-directory: icon/build
+        run: |
+          make -j4 > ../../make.log 2>&1 || { grep -n -B2 -A8 "Error" ../../make.log | head -120; exit 1; }
+          ls -la bin
+      - name: Salva l'eseguibile
+        if: success()
+        run: |
+          tar czf icon-bin.tgz -C icon/build bin
+          mkdir -p dati; cp -r icon/data icon/run icon/externals/ecrad/data dati/ 2>/dev/null || true
+          tar czf icon-dati.tgz dati
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: icon-compilato
+          path: |
+            icon-bin.tgz
+            icon-dati.tgz
+            configure-help.txt
+            make.log
+          if-no-files-found: ignore
