@@ -54,7 +54,7 @@ jobs:
         run: |
           ulimit -s unlimited
           export OMP_NUM_THREADS=1 UCX_TLS=self,sm UCX_WARN_UNUSED_ENV_VARS=n
-          timeout 330m mpiexec.mpich -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; cat icon_master.namelist; grep -A3 time_nml NAMELIST_NWP; grep -i -n "date\|time" icon.log | grep -v backtrace | head -60; grep -n -i "finish\|abort\|error" icon.log | head -30; exit 1; }
+          timeout 330m mpiexec.mpich -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; cat icon_master.namelist; grep -A3 time_nml NAMELIST_NWP; tail -50 icon.log; grep -n -i "finish\|abort\|error" icon.log | head -30; exit 1; }
           tail -15 icon.log; ls -la icon_lazio* 
       - uses: actions/upload-artifact@v4
         if: always()
