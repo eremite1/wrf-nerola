@@ -20,6 +20,8 @@ jobs:
       - name: Ultima corsa ICON-EU disponibile
         run: |
           F=$(printf %03d ${{ inputs.ore }})
+          wget -qO- https://opendata.dwd.de/weather/nwp/icon-eu/grib/00/ | grep -o 'href="[^"]*"' | head -80 | tr '\n' ' '; echo
+          wget -qO- https://opendata.dwd.de/weather/nwp/icon-eu/grib/00/t/ | grep -o 'href="[^"]*"' | head -12
           C=$(for hh in 00 06 12 18; do wget -qO- https://opendata.dwd.de/weather/nwp/icon-eu/grib/$hh/t/ | grep -o "model-level_20[0-9]\{8\}_${F}_74_T" ; done | sed 's/model-level_//;s/_.*//' | sort | tail -1)
           echo "corsa $C"; [ -n "$C" ] && echo "CORSA=$C" >> $GITHUB_ENV
       - name: Scarica e rimappa
