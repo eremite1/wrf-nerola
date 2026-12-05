@@ -1,9 +1,9 @@
 u          u
 v          v
-w          wz
-temp       t
+w          w
+temp       temp
 pres       pres
-qv         q
-qc         clwmr
-qi         QI
-z_ifc      HHL
+qv         qv
+qc         qc
+qi         qi
+z_ifc      z_ifc
