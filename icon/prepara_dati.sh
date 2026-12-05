@@ -45,6 +45,9 @@ lista_iniz > l0.txt; lista 000 >> l0.txt
 rm -rf grezzi/*; scarica l0.txt
 cdo -s select,name=HHL,h grezzi/*.grib2 hhl.grib2 2>/dev/null || grib_copy -w shortName=h grezzi/*.grib2 hhl.grib2 || true
 cat grezzi/*.grib2 > tutto.grib2
+echo "griglie nei dati:"; cdo -s griddes tutto.grib2 | grep -E "gridtype|gridsize|number|uuid" | sort | uniq -c
+grib_ls -p shortName,gridType,numberOfDataPoints,numberOfGridUsed tutto.grib2 | sort | uniq -c | sort -rn | head -30
+cdo -s griddes griglia_eu.nc 2>/dev/null | grep -E "gridsize|number" | head; ls -la griglia_eu.nc
 porta tutto.grib2 $GD $OUT/iniziali_${CORSA}.nc
 # --- condizioni al contorno
 for f in $(seq 0 $PASSO $ORE); do
