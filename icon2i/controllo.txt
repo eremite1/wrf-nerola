@@ -1,0 +1,15 @@
+ok     d01: istanti 49 (attesi 49), da 2026-11-30_12:00:00 a 2026-12-02_12:00:00
+ok     d01: temperatura a 2 m tra -8.9 e 15.6 C (accettati -35..48)
+ok     d01: vento a 10 m massimo 12.7 m/s (accettato < 70)
+ok     d01: pressione al suolo tra 764 e 1032 hPa (accettati 500..1100)
+ok     d01: pioggia oraria massima 14.8 mm, totale massimo 33 mm (accettati < 150 e < 800)
+ok     d01: radiazione solare tra 0 e 515 W/m2 (accettati 0..1200)
+ok     d01: massimo salto di temperatura in un'ora 8.4 C (accettato < 15)
+ok     d02: istanti 49 (attesi 49), da 2026-11-30_12:00:00 a 2026-12-02_12:00:00
+ok     d02: temperatura a 2 m tra -5.7 e 14.1 C (accettati -35..48)
+ok     d02: vento a 10 m massimo 9.6 m/s (accettato < 70)
+ok     d02: pressione al suolo tra 810 e 1028 hPa (accettati 500..1100)
+ok     d02: pioggia oraria massima 0.6 mm, totale massimo 2 mm (accettati < 150 e < 800)
+ok     d02: radiazione solare tra 0 e 497 W/m2 (accettati 0..1200)
+ok     d02: massimo salto di temperatura in un'ora 8.0 C (accettato < 15)
+RISULTATO: plausibile

@@ -1,0 +1,1 @@
+blocco 1: da +0 h a +12 h, 9387 secondi (156 minuti), uscita 0, passo adattivo
