@@ -32,7 +32,7 @@ jobs:
           ../configure --help > ../../configure-help.txt || true
           ../configure CC=mpicc FC=mpif90 \
             FCFLAGS="-O2 -g -fallow-argument-mismatch -fbacktrace -ffree-line-length-none -I/usr/include" \
-            CFLAGS="-O2 -g" LIBS="-lnetcdff -lnetcdf -llapack -lblas -lfyaml -lxml2 -leccodes" \
+            CFLAGS="-O2 -g" LIBS="-lnetcdff -lnetcdf -llapack -lblas -lfyaml -lxml2 -leccodes -lstdc++" \
             --disable-ocean --disable-jsbach --disable-coupling --disable-art --disable-quincy --disable-openmp \
             --enable-ecrad --disable-rte-rrtmgp --enable-grib2 --disable-mpi-checks \
             || { tail -80 config.log; exit 1; }
