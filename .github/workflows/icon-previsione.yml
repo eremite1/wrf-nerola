@@ -54,7 +54,7 @@ jobs:
         run: |
           ulimit -s unlimited
           export OMP_NUM_THREADS=1
-          timeout 330m mpirun -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; tail -60 icon.log; grep -n -i "finish\|abort\|error" icon.log | head -30; exit 1; }
+          timeout 330m mpiexec.mpich -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; tail -60 icon.log; grep -n -i "finish\|abort\|error" icon.log | head -30; exit 1; }
           tail -15 icon.log; ls -la icon_lazio* 
       - uses: actions/upload-artifact@v4
         if: always()
