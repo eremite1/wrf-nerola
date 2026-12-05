@@ -158,6 +158,33 @@ def bulbo_umido(t, rh):
             + 0.00391838 * rh ** 1.5 * np.arctan(0.023101 * rh) - 4.686035)
 
 
+def punto_brina(t, rh):
+    """Punto di brina (°C): temperatura a cui l'aria diventa satura rispetto al ghiaccio (Magnus sul ghiaccio)."""
+    e = np.clip(rh, 1, 100) / 100.0 * 6.112 * np.exp(17.62 * t / (243.12 + t))
+    x = np.log(np.maximum(e, 1e-3) / 6.112)
+    return 272.62 * x / (22.46 - x)
+
+
+def classe_gelo(t2, rh, ts, vento_kmh, nuv, umid_suolo=None):
+    """Classe di gelo (stessa regola delle "Mappe dei modelli"):
+      0 nessun gelo
+      1 gelo secco: la superficie va sotto zero ma l'aria e' troppo secca per depositare la brina -> niente strato
+        bianco, ghiaccia solo dove c'e' gia' acqua (pozzanghere, rugiada, strade bagnate)
+      2 brina leggera            3 brina diffusa (strato bianco)
+      4 gelata forte secca       5 gelata forte con brina   (forte = aria a 2 m a -3 °C o meno)
+    La brina si forma solo se l'aria vicino al suolo raggiunge la saturazione sul ghiaccio alla temperatura della
+    superficie (punto di brina >= superficie), con vento debole; un terreno molto secco toglie umidita' al primo strato."""
+    tf = punto_brina(t2, rh)
+    gelo = (ts <= 0) | (t2 <= 0.5)
+    margine = tf - ts                       # >= 0: l'aria a contatto col suolo arriva a saturazione sul ghiaccio
+    calmo = vento_kmh <= 12
+    secco_suolo = (umid_suolo < 0.10) if umid_suolo is not None else np.zeros_like(t2, dtype=bool)
+    brina_d = gelo & calmo & (margine >= 1.0) & (nuv < 0.7) & ~secco_suolo
+    brina_l = gelo & calmo & (margine >= -1.0) & ~brina_d & ~(secco_suolo & (margine < 0.5))
+    forte = t2 <= -3
+    return np.select([forte & (brina_d | brina_l), forte, brina_d, brina_l, gelo], [5, 4, 3, 2, 1], 0).astype("float64")
+
+
 def campi_gelo(d):
     """Campi orari per il gelo, tutti calcolati dal modello (niente stime inventate):
     temperatura a 2 m, bulbo umido, temperatura della superficie del suolo (TSK) e classe oraria di gelo.
@@ -178,11 +205,8 @@ def campi_gelo(d):
         nuv = np.where(d["GLW"] < 1.0, 0.5, nuv)   # primo istante: la radiazione non e' ancora calcolata
     else:
         nuv = np.full_like(t2, 0.5)
-    # classe oraria: 0 nessuna, 1 brina, 2 gelata, 3 gelata forte
-    forte = (t2 <= -3) | ((tw <= -3) & (t2 <= -1))
-    gelata = (t2 <= 0) | ((tw <= 0) & (ts <= 0))
-    brina = (ts <= 0) & (tw <= 2) & (vento <= 4) & (nuv < 0.6)
-    classe = np.select([forte, gelata, brina], [3, 2, 1], 0).astype("float64")
+    sm = d["SMOIS"][:, 0] if "SMOIS" in d and np.ndim(d["SMOIS"]) == 4 else None
+    classe = classe_gelo(t2, rh, ts, vento * 3.6, nuv, sm)
     return t2, tw, ts, classe
 
 
@@ -201,7 +225,9 @@ def finestra(a, i, n, f):
     return f(a[i - n:i + 1], axis=0)
 
 
-CLASSI_GELO = ["nessuna", "brina", "gelata", "gelata forte"]
+CLASSI_GELO = ["nessuna", "gelo secco (solo acqua ghiacciata)", "brina leggera", "brina diffusa", "gelata forte secca",
+               "gelata forte con brina"]
+COLORI_GELO = ["#ffffff", "#b39ddb", "#bfe3ff", "#4f9fe6", "#6a3d9a", "#1f3f9a"]
 
 
 # ---------------------------------------------------------------- altri campi calcolati dal modello
@@ -813,14 +839,14 @@ PARAMETRI = [
      "passo": 3, "inizio": 24, "isolinee": True},
     {"id": "gelata_ora", "titolo": "Brina e gelate in questo momento", "unita": "",
      "calcola": lambda d, i: gelo(d)[3][i], "passo": 3, "inizio": 0,
-     "classi": {"bordi": [0.5, 1.5, 2.5], "colori": ["#ffffff", "#8fd8f2", "#2f6fd6", "#6a2c91"],
+     "classi": {"bordi": [0.5, 1.5, 2.5, 3.5, 4.5], "colori": COLORI_GELO,
                 "etichette": CLASSI_GELO, "nascondi": {0}},
-     "scala": 1, "etichetta_dato": "Brina / gelata in questo momento", "nota": "situazione all'ora indicata, da temperatura a 2 m, bulbo umido, suolo, cielo e vento"},
+     "scala": 1, "etichetta_dato": "Brina / gelata in questo momento", "nota": "brina solo se l'aria vicino al suolo è abbastanza umida da depositarla (punto di brina); con aria secca il gelo è 'secco': niente strato bianco, ghiaccia solo l'acqua già presente"},
     {"id": "gelata", "titolo": "Brina e gelate (massima nelle 24 ore)", "unita": "",
      "calcola": lambda d, i: finestra(gelo(d)[3], i, 24, np.max), "passo": 3, "inizio": 24,
-     "classi": {"bordi": [0.5, 1.5, 2.5], "colori": ["#ffffff", "#8fd8f2", "#2f6fd6", "#6a2c91"],
+     "classi": {"bordi": [0.5, 1.5, 2.5, 3.5, 4.5], "colori": COLORI_GELO,
                 "etichette": CLASSI_GELO, "nascondi": {0}},
-     "scala": 1, "etichetta_dato": "Brina / gelata (massima nelle 24 ore)", "nota": "classe peggiore nelle 24 ore, da temperatura a 2 m, bulbo umido, suolo, cielo e vento"},
+     "scala": 1, "etichetta_dato": "Brina / gelata (massima nelle 24 ore)", "nota": "classe peggiore nelle 24 ore; brina solo con aria abbastanza umida vicino al suolo, altrimenti gelo secco (ghiaccia solo l'acqua già presente)"},
     {"id": "nebbia", "titolo": "Nebbia: visibilità stimata", "unita": "",
      "calcola": lambda d, i: visibilita(d)[i], "passo": 3, "inizio": 3, "serve": "QCLOUD1",
      "classi": {"bordi": [200, 500, 1000, 5000], "colori": ["#4b4b4b", "#7d7d7d", "#b0b0b0", "#dcdcdc", "#ffffff"],

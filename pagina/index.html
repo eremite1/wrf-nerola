@@ -216,12 +216,12 @@
     <p>Ogni valore è calcolato direttamente da WRF per la cella di 1 km (3 km nella zona ampia) e non viene corretto in nessun modo.
        Nel puntatore compare anche la quota media del terreno usata dal modello in quella cella, che sui crinali può essere più bassa di quella reale.</p>
     <h4>Brina e gelate</h4>
-    <p>Per ogni ora si combinano temperatura a 2 m, temperatura di bulbo umido, temperatura della superficie del suolo, nuvolosità e vento.
-       Ci sono due mappe: «Brina e gelate adesso» mostra la classe dell'ora di riferimento, «Brina e gelate (max 24 h)» mostra la classe peggiore raggiunta nelle 24 ore fino a quell'ora. Le classi sono:</p>
+    <p>Per ogni ora si combinano temperatura a 2 m, umidità dell'aria, temperatura della superficie del suolo, umidità del terreno, nuvolosità e vento.
+       La differenza importante è tra <b>brina</b> e <b>gelo secco</b>: la brina (lo strato bianco su prati, auto e tetti) si deposita solo se l'aria vicino al suolo è abbastanza umida da diventare satura sul ghiaccio alla temperatura della superficie (cioè se il «punto di brina» arriva alla temperatura del suolo). Con aria secca il suolo può andare sotto zero senza nessuno strato bianco: ghiaccia solo l'acqua già presente (pozzanghere, strade bagnate, rugiada). Ci sono due mappe: «Brina e gelate adesso» e «Brina e gelate (max 24 h)». Le classi sono:</p>
     <ul>
-      <li><b>brina</b>: suolo a 0 °C o meno, bulbo umido fino a 2 °C, cielo prevalentemente sereno e vento debole;</li>
-      <li><b>gelata</b>: aria a 2 m a 0 °C o meno, oppure bulbo umido e suolo a 0 °C o meno;</li>
-      <li><b>gelata forte</b>: aria a -3 °C o meno, oppure bulbo umido a -3 °C o meno con aria sotto -1 °C.</li>
+      <li><b>gelo secco</b>: superficie sotto zero ma aria troppo secca per la brina, ghiaccia solo dove c'è acqua;</li>
+      <li><b>brina leggera</b> e <b>brina diffusa</b>: superficie sotto zero, aria vicino al suolo satura sul ghiaccio (o quasi), vento debole; diffusa con cielo sereno e margine più ampio;</li>
+      <li><b>gelata forte</b> (secca o con brina): aria a 2 m a -3 °C o meno.</li>
     </ul>
     <p>Le soglie sono indicative e saranno tarate confrontandole con le stazioni reali.</p>
     <h4>Nebbia, foschia e pioviggine</h4>
@@ -348,7 +348,7 @@ const SPIEGA = {
   cape: "Per esperti: l'energia disponibile per i temporali. Sotto 300 poco o nulla, sopra 1000 temporali possibili, sopra 2000 anche forti, ma solo se qualcosa li fa partire.",
   grandine: "Indice del rischio di grandine grossa (SHIP, usato dal servizio meteo americano): sopra 1 il rischio è significativo.",
   nebbia: "La visibilità stimata: sotto 1 km è nebbia, tra 1 e 5 km foschia. Considera anche la pioviggine e l'aria satura.",
-  gelata_ora: "Dove in quell'ora c'è brina o gelata (vedi la spiegazione sotto le mappe).",
+  gelata_ora: "Dove in quell'ora c'è brina (strato bianco) o solo gelo secco, cioè ghiaccio solo dove c'è già acqua (vedi la spiegazione sotto le mappe).",
   gelata: "La brina o gelata peggiore nelle ultime 24 ore: utile per orti, frutteti, piante in vaso e auto da sbrinare.",
   tmax_giorno: "La temperatura più alta della giornata (da mezzanotte a mezzanotte, ora italiana). Una mappa per ogni giorno completo della previsione.", tmin_giorno: "La temperatura più bassa della giornata (da mezzanotte a mezzanotte, ora italiana), di solito all’alba.", delta_tmax: "Di quanto la massima del giorno è più alta (rosso) o più bassa (blu) di quella del giorno prima.", delta_tmin: "Di quanto la minima del giorno è più alta (rosso, notte più mite) o più bassa (blu, notte più fredda) di quella del giorno prima.",
   tmin24: "La temperatura più bassa nelle ultime 24 ore.", tmax24: "La temperatura più alta nelle ultime 24 ore.",
@@ -1127,8 +1127,8 @@ const fmtOra = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", hourCycle: "h
 const fmtGg = new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", timeZone: "Europe/Rome" });
 const fmtGgLungo = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
 const fmtChiave = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" });
-const COL_GELO = ["transparent", "#9ecae1", "#4292c6", "#08306b"];
-const NOME_GELO = ["nessun gelo", "brina", "gelata", "gelata forte"];
+const COL_GELO = ["transparent", "#b39ddb", "#bfe3ff", "#4f9fe6", "#6a3d9a", "#1f3f9a"];
+const NOME_GELO = ["nessun gelo", "gelo secco", "brina leggera", "brina diffusa", "gelata forte secca", "gelata forte con brina"];
 let idGrad = 0;
 
 function nord(gradi) { return ["N", "NE", "E", "SE", "S", "SO", "O", "NO"][Math.round(gradi / 45) % 8]; }
@@ -1216,7 +1216,7 @@ function strisciaGelo(tempi, gelo) {
     if (h === 0) g += `<line class="giorno" x1="${X(t)}" x2="${X(t)}" y1="6" y2="${H - 14}"/><text class="gg" x="${X(t) + 4}" y="${H - 4}">${fmtGg.format(t)}</text>`;
     else if (h % 6 === 0) g += `<text x="${X(t)}" y="${H - 4}" text-anchor="middle">${h}</text>`;
   });
-  const leg = [1, 2, 3].map((c) => `<span class="leg"><i style="background:${COL_GELO[c]}"></i>${NOME_GELO[c]}</span>`).join("");
+  const leg = [1, 2, 3, 4, 5].map((c) => `<span class="leg"><i style="background:${COL_GELO[c]}"></i>${NOME_GELO[c]}</span>`).join("");
   return `<div class="graf"><h3>Brina e gelate ora per ora</h3><div class="legende">${leg}</div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Brina e gelate">${g}</svg></div>`;
 }
 
