@@ -1,0 +1,22 @@
+name: Prova MPI
+on: workflow_dispatch
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq mpich libmpich-dev >/dev/null
+          ls -la /etc/alternatives/ | grep -i mpi
+          which -a mpirun mpiexec mpiexec.mpich mpiexec.hydra mpicc mpif90 || true
+          mpicc -show; mpif90 -show
+          cat > h.c <<'X'
+          #include <mpi.h>
+          #include <stdio.h>
+          int main(int a,char**b){int r,s;MPI_Init(&a,&b);MPI_Comm_rank(MPI_COMM_WORLD,&r);MPI_Comm_size(MPI_COMM_WORLD,&s);printf("rank %d di %d\n",r,s);MPI_Finalize();}
+          X
+          mpicc h.c -o h; ldd h | grep -i mpi
+          echo "--- mpiexec.mpich"; mpiexec.mpich -n 2 ./h || true
+          echo "--- mpiexec.mpich + UCX_TLS"; UCX_TLS=self,sm mpiexec.mpich -n 2 ./h || true
+          echo "--- mpiexec.hydra"; mpiexec.hydra -n 2 ./h || true
+          echo "--- mpirun"; mpirun -n 2 ./h || true
+          echo "--- netmod"; MPIR_CVAR_CH4_NETMOD=ofi mpiexec.mpich -n 2 ./h || true
