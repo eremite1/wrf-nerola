@@ -160,7 +160,12 @@ jobs:
           grep -E "config_(dt|start_time|run_duration|apply_lbcs|physics_suite|len_disp)" namelist.atmosphere
           ulimit -s unlimited || true
           T0=$(date +%s)
-          mpiexec -n 4 ./atmosphere_model || true
+          # al massimo 150 minuti: se non basta, nel registro resta quanto tempo serve per ogni passo
+          timeout 150m mpiexec -n 4 ./atmosphere_model || echo "MODELLO INTERROTTO O FALLITO (codice $?)"
+          grep -E "Timing for integration step" log.atmosphere.0000.out | head -3
+          grep -E "Timing for integration step" log.atmosphere.0000.out | tail -3
+          echo "passi fatti: $(grep -c 'Timing for integration step' log.atmosphere.0000.out)"
+          grep -E "^ *Begin timestep" log.atmosphere.0000.out | tail -1
           grep -iE -B2 -A2 "error" log.atmosphere.0000.out | head -60
           echo "tempo di calcolo: $(( ($(date +%s) - T0) / 60 )) minuti"
           tail -8 log.atmosphere.0000.out
