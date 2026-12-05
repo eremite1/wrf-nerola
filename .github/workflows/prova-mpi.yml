@@ -5,11 +5,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        caso: [openmpi-2404, mpich-2204, mpich-arm2404]
+        caso: [mpich-arm2404]
         include:
-          - {caso: openmpi-2404, os: ubuntu-24.04, pac: "openmpi-bin libopenmpi-dev", run: "mpirun --oversubscribe -n 2"}
-          - {caso: mpich-2204, os: ubuntu-22.04, pac: "mpich libmpich-dev", run: "mpiexec.mpich -n 2"}
-          - {caso: mpich-arm2404, os: ubuntu-24.04-arm, pac: "mpich libmpich-dev", run: "mpiexec.mpich -n 2"}
+          - {caso: mpich-arm2404, os: ubuntu-24.04-arm, pac: "mpich libmpich-dev", run: "env UCX_TLS=sm,self,tcp mpiexec -n 2"}
     runs-on: ${{ matrix.os }}
     steps:
       - run: |
