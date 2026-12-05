@@ -17,7 +17,6 @@ jobs:
   mappe:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    env:
     steps:
       - uses: actions/checkout@v4
       - name: Programmi
