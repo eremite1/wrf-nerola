@@ -1,0 +1,34 @@
+name: ICON-LAM - prepara i dati (ICON-EU sulla griglia del Lazio)
+on:
+  workflow_dispatch:
+    inputs:
+      ore: {description: "Ore di previsione", default: "12"}
+      passo: {description: "Ogni quante ore i bordi", default: "3"}
+jobs:
+  dati:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Programmi
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq cdo bzip2 wget >/dev/null && cdo -V 2>&1 | head -2
+      - name: Griglia di Zonda
+        env: {GH_TOKEN: "${{ github.token }}"}
+        run: |
+          gh release download icon-griglia -R ${{ github.repository }} -p zonda_lazio.zip
+          unzip -q zonda_lazio.zip -d zonda && ls zonda/data/DOM01
+      - name: Ultima corsa ICON-EU disponibile
+        run: |
+          for h in 0 6 12 18 24 30; do
+            C=$(date -u -d "-$((h+4)) hours" +%Y%m%d)$(printf %02d $(( ( $(date -u -d "-$((h+4)) hours" +%H) / 6 ) * 6 )))
+            u="https://opendata.dwd.de/weather/nwp/icon-eu/grib/${C:8:2}/t/icon-eu_europe_regular-lat-lon_model-level_${C}_0${{ inputs.ore }}_74_T.grib2.bz2"
+            if wget -q --spider "$u"; then echo "CORSA=$C" >> $GITHUB_ENV; echo "corsa $C"; break; fi
+          done
+      - name: Scarica e rimappa
+        run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore }} ${{ inputs.passo }} zonda/data/DOM01 uscita
+      - name: Controllo
+        run: |
+          cdo -s sinfon uscita/iniziali_*.nc | head -60
+          cdo -s sinfon $(ls uscita/bordi_* | head -1) | head -30
+      - uses: actions/upload-artifact@v4
+        with: {name: icon-dati, path: uscita, retention-days: 3}
