@@ -1139,13 +1139,11 @@ def disegna_sfondo(ax, sfondo, sul_rilievo, dettaglio=True):
         ls = sfondo.get(chiave) or []
         if ls:
             ax.add_collection(LineCollection(ls, **stile))
-    if dettaglio:
-        linee("comuni", colors="#3d3d3d", linewidths=0.3, alpha=0.4, zorder=3)
-    linee("province", colors="#1a1a1a", linewidths=0.9, linestyles=(0, (5, 3)), alpha=0.85, zorder=3)
-    linee("regioni", colors="#1a1a1a", linewidths=1.4, alpha=0.9, zorder=3)
-    linee("laghi", colors="#2a6cc7", linewidths=0.8, zorder=3)
-    linee("fiumi", colors="#2a6cc7", linewidths=0.7, alpha=0.85, zorder=3)
-    linee("costa", colors="#1a1a1a", linewidths=1.0, zorder=3)
+    # stesso stile delle "Mappe dei modelli" del sito: confini sottili grigi, costa grigio scuro
+    linee("province", colors="#555555", linewidths=0.4, zorder=3)
+    linee("regioni", colors="#555555", linewidths=0.6, zorder=3)
+    linee("laghi", colors="#5a7a99", linewidths=0.4, zorder=3)
+    linee("costa", colors="#333333", linewidths=0.8, zorder=3)
 
 
 def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
@@ -1156,10 +1154,7 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     fig = plt.figure(figsize=FIG, facecolor="white")
     ax = fig.add_axes(AREA_MAPPA)
     cax = fig.add_axes(AREA_LEGENDA)
-    if ctx["rilievo"] is not None:
-        (base, ombre), est = ctx["rilievo"]
-        ax.imshow(base, extent=est, origin="lower", aspect="auto", interpolation="bilinear", zorder=0)
-        ax.imshow(ombre, extent=est, origin="lower", aspect="auto", interpolation="bilinear", zorder=1.5)
+    ax.set_facecolor(COLORE_MARE_MN)           # come nelle "Mappe dei modelli": niente rilievo ombreggiato
     f = ctx["sovra"]
     cl = p.get("classi")
     if cl:
@@ -1210,7 +1205,7 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
             cb = fig.colorbar(sm, cax=cax, extend="both" if p.get("limiti") != "auto" else "neither")
         cb.set_label(p["unita"], fontweight="bold")
         cb.ax.tick_params(labelsize=8.5)
-        if p.get("isolinee") and p.get("limiti") == "auto":
+        if False and p.get("isolinee") and p.get("limiti") == "auto":
             passo = passo_isolinee(vmin, vmax)
             livelli = np.arange(np.ceil(vmin / passo) * passo, vmax + 1e-9, passo)
             zs = leviga(np.nan_to_num(z, nan=np.nanmean(z)))
@@ -1233,16 +1228,14 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     ax.set_yticks([])
     for s_ in ax.spines.values():
         s_.set_color("#111111")
-        s_.set_linewidth(1.3)
+        s_.set_linewidth(0.8)
     for nome, la, lo, dx, dy, ha, va in ctx["etichette"]:
-        grande = nome == "Nerola"
-        ax.plot([lo], [la], marker="*" if grande else "o", color="#d6341f" if grande else "#111111", markersize=12 if grande else 4.2,
-                markeredgecolor="white", markeredgewidth=0.7, zorder=5)
-        ax.annotate(nome, (lo, la), textcoords="offset points", xytext=(dx, dy), ha=ha, va=va,
-                    fontsize=9.5 if grande else (7.5 if ctx["piccolo"] else 9), fontweight="bold", color="#111111", zorder=6,
-                    bbox=dict(boxstyle="square,pad=0.1", facecolor="white", edgecolor="none", alpha=0.6 if ctx["piccolo"] else 0.85))
-    ax.text(0.985, 0.02, "www.meteonerola.it", transform=ax.transAxes, ha="right", va="bottom", fontsize=9.5, fontweight="bold",
-            color="#111111", zorder=7, bbox=dict(boxstyle="round,pad=0.25", facecolor="white", edgecolor="#333333", linewidth=0.8, alpha=0.92))
+        ax.plot([lo], [la], marker="o", color="black", markersize=4, zorder=5)
+        ax.annotate(nome, (lo, la), textcoords="offset points", xytext=(3, 0), ha="left", va="center",
+                    fontsize=9, fontweight="bold", color="#111111", zorder=6,
+                    bbox=dict(boxstyle="square,pad=0.1", facecolor="white", edgecolor="none", alpha=0.75))
+    ax.text(0.988, 0.018, "www.meteonerola.it", transform=ax.transAxes, ha="right", va="bottom", fontsize=9, fontweight="bold",
+            color="#111111", zorder=7, bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#aaaaaa", alpha=0.9))
     utc, loc = quando(d["tempi"][i])
     utc0 = quando(d["tempi"][0])[0]
     ore = int(round((utc - utc0).total_seconds() / 3600))
@@ -1263,8 +1256,10 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     fig.text(xr, 1 - 0.36 / Fh, f"{NOME_MODELLO} {etichetta}", fontsize=16, fontweight="bold", ha="right", va="center", color="#1d4e89")
     fig.text(xr, 1 - 0.80 / Fh, f"+{ore}h", fontsize=13, fontweight="bold", ha="right", va="center", color="#555555")
     nota = p.get("nota", "")
-    fig.text(x0, 0.08 / Fh, (nota + "\n" if nota else "") + f"{FONTE} · corsa {NOME_FORZANTE} delle {c:%H} UTC del {c:%d/%m}\n" + CREDITI,
-             ha="left", va="bottom", fontsize=6.8, color="#6b7480", style="italic")
+    ax.text(0.012, 0.018, f"{FONTE} · corsa {NOME_FORZANTE} {c:%d/%m} {c:%H} UTC", transform=ax.transAxes, fontsize=7.5,
+            color="#555555", ha="left", va="bottom", zorder=7,
+            bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.85, edgecolor="none"))
+    fig.text(x0, 0.08 / Fh, (nota + "\n" if nota else "") + CREDITI, ha="left", va="bottom", fontsize=6.5, color="#8a929c")
     pos = ax.get_position()
     layout = {"asse": [round(pos.x0, 5), round(pos.y0, 5), round(pos.width, 5), round(pos.height, 5)],
               "pixel": [int(round(FIG[0] * DPI)), int(round(FIG[1] * DPI))]}
