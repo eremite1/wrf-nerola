@@ -32,7 +32,7 @@ jobs:
           done
           echo "corsa $C"; echo "CORSA=$C" >> $GITHUB_ENV
       - name: Dati iniziali e al contorno
-        run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore }} 3 zonda/data/DOM01 dati
+        run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore }} 3 zonda/data/DOM01 dati 2> cdo_avvisi.log
       - name: Prepara la cartella di lavoro
         run: |
           W=$PWD/lavoro; mkdir -p $W/bordi; cd $W
