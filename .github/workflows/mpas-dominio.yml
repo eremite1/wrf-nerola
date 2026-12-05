@@ -29,14 +29,14 @@ jobs:
         run: |
           for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 \
-            gfortran mpich libmpich-dev libnetcdf-dev libnetcdff-dev netcdf-bin metis python3-netcdf4 python3-numpy git
+            gfortran openmpi-bin libopenmpi-dev libnetcdf-dev libnetcdff-dev netcdf-bin metis python3-netcdf4 python3-numpy git
 
       - name: Recupero MPAS compilato
         uses: actions/cache/restore@v4
         with:
           path: /home/runner/mpas-install
-          key: mpas-arm-v1-cerca
-          restore-keys: mpas-arm-v1-
+          key: mpas-arm-v2-cerca
+          restore-keys: mpas-arm-v2-
           fail-on-cache-miss: true
 
       - name: Griglia mondiale a 60 km e strumenti per ritagliarla
@@ -116,7 +116,7 @@ jobs:
           <immutable_stream name="lbc" type="output" filename_template="lbc.$Y-$M-$D_$h.$m.$s.nc" filename_interval="output_interval" packages="lbcs" output_interval="3:00:00" />
           </streams>
           EOF
-          mpiexec -n 4 ./init_atmosphere_model || { tail -40 log.init_atmosphere.0000.out; exit 1; }
+          mpirun --oversubscribe -n 4 ./init_atmosphere_model || { tail -40 log.init_atmosphere.0000.out; exit 1; }
           tail -15 log.init_atmosphere.0000.out
           ls -la lazio.static.nc
           mkdir -p /home/runner/mpas-dominio

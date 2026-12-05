@@ -21,7 +21,7 @@ jobs:
         run: |
           for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 \
-            gfortran gcc g++ make m4 perl file mpich libmpich-dev \
+            gfortran gcc g++ make m4 perl file openmpi-bin libopenmpi-dev \
             libnetcdf-dev libnetcdff-dev netcdf-bin git
           mpif90 --version | head -1
 
@@ -93,7 +93,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /home/runner/mpas-install
-          key: mpas-arm-v1-${{ github.run_id }}
+          key: mpas-arm-v2-${{ github.run_id }}
 
       - name: Log (solo se qualcosa va storto)
         if: failure()
