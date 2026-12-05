@@ -24,8 +24,18 @@ scarica() {  # file lista -> grezzi/NNNN.grib2 (nomi univoci: sul server si chia
   xargs -P 24 -n 2 sh -c 'wget -q -O "$1" "$0" || rm -f "$1"' < $1.cop || true
   echo "scaricati $(ls grezzi | wc -l) su $(wc -l < $1)"
 }
-porta() {  # $1 grib in, $2 griglia icon, $3 nc out
-  cdo -s -f nc4 -z zip_1 remapdis,$2 -sellonlatbox,9,17,39,46 $1 $3
+# griglia nativa di ICON-EU (i dati DWD v1 sono sulla griglia a triangoli, non su lat-lon)
+if [ ! -f griglia_eu.nc ]; then
+  L=$(curl -s -m 60 https://opendata.dwd.de/weather/lib/cdo/ | grep -o 'href="[^"]*"' | sed 's/href=//;s/"//g')
+  echo "lib/cdo: $(echo $L | tr '\n' ' ')"
+  F=$(echo "$L" | grep -i "0028" | grep -v "minimal\|lonlat\|weights" | head -1)
+  [ -z "$F" ] && F=$(echo "$L" | grep -i "icon_grid.*N02" | head -1)
+  echo "griglia ICON-EU: $F"
+  wget -q https://opendata.dwd.de/weather/lib/cdo/$F -O g.dl
+  case $F in *.bz2) bunzip2 -c g.dl > griglia_eu.nc ;; *) mv g.dl griglia_eu.nc ;; esac
+fi
+porta() {  # $1 grib in, $2 griglia icon di arrivo, $3 nc out
+  cdo -s -f nc4 -z zip_1 remapdis,$2 -setgrid,griglia_eu.nc:1 $1 $3
 }
 GD=$(ls $G/*_DOM01.nc | grep -v latbc | grep -v parent | grep -v latlon | head -1)
 GB=$(ls $G/*_latbc.grid.nc | head -1)
