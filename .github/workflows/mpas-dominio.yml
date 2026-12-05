@@ -11,7 +11,7 @@ on:
     inputs:
       raggio_km:
         description: "raggio del dominio finale in km"
-        default: "150"
+        default: "110"
       passo_km:
         description: "distanza tra gli esagoni in km"
         default: "3"
