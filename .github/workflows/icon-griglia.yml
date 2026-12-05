@@ -1,0 +1,25 @@
+name: ICON-LAM - salva griglia ed extpar (Zonda)
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Link dello zip di Zonda"
+        default: "https://data.iac.ethz.ch/zonda/3811-1-47493583821-1/zonda_output_meteonerola_lazio_R19B07.zip"
+permissions:
+  contents: write
+jobs:
+  salva:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica lo zip di Zonda
+        run: |
+          wget -q "${{ inputs.url }}" -O zonda_lazio.zip
+          ls -la zonda_lazio.zip
+          unzip -l zonda_lazio.zip
+      - name: Pubblica come release permanente (icon-griglia)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create icon-griglia -R "${{ github.repository }}" --title "ICON-LAM: griglia ed extpar Lazio (R19B07, ~2 km)" \
+            --notes "Griglia e parametri esterni generati da Zonda (richiesta C2SM/zonda-request#3811)." zonda_lazio.zip \
+          || gh release upload icon-griglia -R "${{ github.repository }}" zonda_lazio.zip --clobber
