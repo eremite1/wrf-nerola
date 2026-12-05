@@ -19,7 +19,9 @@ jobs:
         run: |
           URL=https://gitlab.dkrz.de/icon/icon-model.git
           V="${{ inputs.versione }}"
-          if [ -z "$V" ]; then V=$(git ls-remote --tags $URL | grep -o 'refs/tags/icon-20[0-9.]*$' | sed 's#refs/tags/##' | sort -V | tail -1); fi
+          git ls-remote --tags $URL | grep -v '\^{}' | sed 's#.*refs/tags/##' | sort -V | tail -25
+          if [ -z "$V" ]; then V=$(git ls-remote --tags $URL | grep -v '\^{}' | sed 's#.*refs/tags/##' | grep -E '^icon-20[0-9]{2}\.[0-9]+' | grep -viE 'rc|beta|alpha' | sort -V | tail -1); fi
+          [ -z "$V" ] && V=$(git ls-remote --symref $URL HEAD | head -1 | sed 's#.*refs/heads/##;s#\s.*##')
           echo "Versione: $V"; echo "V=$V" >> $GITHUB_ENV
           git clone -q --depth 1 -b "$V" --recursive --shallow-submodules $URL icon
           ls icon
