@@ -63,7 +63,8 @@ FORZANTI = {"ECMWF": "WRF su dati ECMWF IFS 0,1° (CC BY 4.0, dati modificati)",
             "ICONEU": "WRF su dati DWD ICON-EU via Open-Meteo (CC BY 4.0, dati modificati)",
             "ICON2I": "WRF su dati ItaliaMeteo ICON-2I e DWD ICON-EU via Open-Meteo (CC BY 4.0, dati modificati)",
             "CORRETTO": "WRF corretto con stazioni e radar (meteo-mappe), sul WRF col voto migliore della pagella",
-            "MPAS": "MPAS-Atmosphere (NCAR) su dati ECMWF IFS 0,1° (CC BY 4.0, dati modificati)"}
+            "MPAS": "MPAS-Atmosphere (NCAR) su dati ECMWF IFS 0,1° (CC BY 4.0, dati modificati)",
+            "ICON-LAM": "ICON-LAM (DWD/MPI-M, licenza BSD) su dati ICON-EU del DWD (open data, CC BY 4.0)"}
 NOME_MODELLO = "WRF"
 NOME_FORZANTE = "ECMWF"
 FONTE = FORZANTI[NOME_FORZANTE]
@@ -1415,6 +1416,8 @@ def main():
     NOME_FORZANTE, FONTE = a.forzante, FORZANTI[a.forzante]
     if a.forzante == "MPAS":
         NOME_FORZANTE = "ECMWF"          # MPAS parte dai dati ECMWF: la "corsa" scritta sulle mappe e' quella di ECMWF
+    if a.forzante == "ICON-LAM":
+        NOME_FORZANTE = "ICON-EU"        # ICON-LAM parte da ICON-EU del DWD
     if a.domini:
         DOMINI = tuple(tuple(y.replace("_", " ") for y in x.split(":")) for x in a.domini.split(","))
     if a.essenziali:

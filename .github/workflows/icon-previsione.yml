@@ -1,9 +1,13 @@
 name: ICON-LAM Lazio 2 km - previsione da ICON-EU
 on:
+  schedule:
+    - cron: '23 4 * * *'      # una volta al giorno, con la corsa ICON-EU della notte
   workflow_dispatch:
     inputs:
-      ore: {description: "Ore di previsione", default: "6"}
+      ore: {description: "Ore di previsione", default: "48"}
       processi: {description: "Processi MPI", default: "4"}
+permissions:
+  contents: write
 jobs:
   icon:
     runs-on: ubuntu-24.04
@@ -13,7 +17,7 @@ jobs:
       - name: Programmi e librerie
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq cdo bzip2 wget libeccodes-tools python3-eccodes python3-numpy gfortran openmpi-bin libopenmpi-dev \
+          sudo apt-get install -y -qq cdo bzip2 wget libeccodes-tools python3-eccodes python3-numpy python3-matplotlib python3-scipy python3-netcdf4 gfortran openmpi-bin libopenmpi-dev \
             libnetcdf-dev libnetcdff-dev libblas-dev liblapack-dev libxml2-dev libfyaml-dev libeccodes-dev >/dev/null
       - name: ICON compilato
         env: {GH_TOKEN: "${{ github.token }}"}
@@ -25,14 +29,14 @@ jobs:
           unzip -q zonda_lazio.zip -d zonda
       - name: Ultima corsa ICON-EU disponibile
         run: |
-          F=$(printf %03d ${{ inputs.ore }})
+          F=$(printf %03d ${{ inputs.ore || '48' }})
           B=https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/T/lvt1/150/lv1/74/r/
           for r in $(curl -s -m 60 $B | grep -o 'href="20[^"]*"' | sed 's/href=//;s/"//g;s#/##' | sort -r); do
             if curl -s -m 60 "$B$r/s/" | grep -q "PT${F}H00M"; then C=$(echo $r | sed 's/%3A00//;s/[-T]//g'); break; fi
           done
           echo "corsa $C"; echo "CORSA=$C" >> $GITHUB_ENV
       - name: Dati iniziali e al contorno
-        run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore }} 3 zonda/data/DOM01 dati 2> cdo_avvisi.log
+        run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore || '48' }} 3 zonda/data/DOM01 dati 2> cdo_avvisi.log
       - name: Prepara la cartella di lavoro
         run: |
           W=$PWD/lavoro; mkdir -p $W/bordi; cd $W
@@ -45,7 +49,7 @@ jobs:
           cp ../icon/nml/map_*.txt .
           ECRAD=$(dirname $(find $W/dati -name "RADSW*" -o -name "*mcica*" | head -1))
           INIZIO=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 UTC" +%Y-%m-%dT%H:00:00Z)
-          FINE=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 UTC + ${{ inputs.ore }} hours" +%Y-%m-%dT%H:00:00Z)
+          FINE=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 UTC + ${{ inputs.ore || '48' }} hours" +%Y-%m-%dT%H:00:00Z)
           sed "s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/master.tmpl > icon_master.namelist
           sed "s#@ECRAD@#$ECRAD#;s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/nwp.tmpl > NAMELIST_NWP
           echo "ecrad: $ECRAD"; ls -la . bordi; ldd bin/icon | grep -i "mpi\|not found"
@@ -54,8 +58,41 @@ jobs:
         run: |
           ulimit -s unlimited
           export OMP_NUM_THREADS=1 UCX_TLS=self,sm UCX_WARN_UNUSED_ENV_VARS=n
-          timeout 330m mpirun --oversubscribe -n ${{ inputs.processi }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; grep -a -v "HDF5-DIAG\|^  #0\|^    major\|^    minor\|backtrace" icon.log > pulito.log; grep -a -B30 -m1 "FINISH" pulito.log | cut -c1-220; echo "=== FINE DEL LOG ==="; tail -40 pulito.log | cut -c1-220; exit 1; }
+          timeout 330m mpirun --oversubscribe -n ${{ inputs.processi || '4' }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; grep -a -v "HDF5-DIAG\|^  #0\|^    major\|^    minor\|backtrace" icon.log > pulito.log; grep -a -B30 -m1 "FINISH" pulito.log | cut -c1-220; echo "=== FINE DEL LOG ==="; tail -40 pulito.log | cut -c1-220; exit 1; }
           tail -15 icon.log; ls -la icon_lazio* 
+      - name: Confini e nomi dei paesi (dalla cache del WRF)
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sfondo
+          key: sfondo-v4
+      - name: Mappe con la grafica del sito
+        run: |
+          python3 icon/per_mappe.py $(ls lavoro/icon_lazio_*.nc | head -1) /home/runner/uscite
+          python3 mappe.py --uscite /home/runner/uscite --corsa "$CORSA" --out /home/runner/pubblico --sfondo /home/runner/sfondo \
+                           --forzante ICON-LAM --modello ICON-LAM --domini "d01:2km:2_km"
+          ls /home/runner/pubblico | head
+      - name: Pubblico nel ramo "risultati" (sottocartella iconlam)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REMOTO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          RAMO=/home/runner/ramo
+          for prova in 1 2 3; do
+            rm -rf "$RAMO" && mkdir -p "$RAMO"
+            ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git archive FETCH_HEAD | tar -x )
+            rm -rf "$RAMO/.git" "$RAMO/iconlam" && mkdir -p "$RAMO/iconlam"
+            cp -a /home/runner/pubblico/. "$RAMO/iconlam/"
+            rm -f "$RAMO/iconlam/index.html"
+            cp pagina/index.html "$RAMO/index.html"
+            ( cd "$RAMO"
+            git init -q -b risultati
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -q -m "ICON-LAM: mappe della corsa $CORSA"
+            git push -q -f "$REMOTO" risultati ) && break
+            sleep 20
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
