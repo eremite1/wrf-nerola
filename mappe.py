@@ -62,7 +62,9 @@ FORZANTI = {"ECMWF": "WRF su dati ECMWF IFS 0,1° (CC BY 4.0, dati modificati)",
             "GFS": "WRF su dati NOAA GFS 0,25° (pubblico dominio, dati modificati)",
             "ICONEU": "WRF su dati DWD ICON-EU via Open-Meteo (CC BY 4.0, dati modificati)",
             "ICON2I": "WRF su dati ItaliaMeteo ICON-2I e DWD ICON-EU via Open-Meteo (CC BY 4.0, dati modificati)",
-            "CORRETTO": "WRF corretto con stazioni e radar (meteo-mappe), sul WRF col voto migliore della pagella"}
+            "CORRETTO": "WRF corretto con stazioni e radar (meteo-mappe), sul WRF col voto migliore della pagella",
+            "MPAS": "MPAS-Atmosphere (NCAR) su dati ECMWF IFS 0,1° (CC BY 4.0, dati modificati)"}
+NOME_MODELLO = "WRF"
 NOME_FORZANTE = "ECMWF"
 FONTE = FORZANTI[NOME_FORZANTE]
 # parametri della catena a 333 m: solo quelli che hanno senso a quella risoluzione
@@ -1232,7 +1234,7 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     fig.text(x0, 1 - 0.36 / Fh, tit, fontsize=dim, fontweight="bold", ha="left", va="center", color="#111111")
     quando_txt = f"{gg} {loc.day} {mesi[loc.month - 1]}" + (" · giornata intera" if p.get("giornata") else f", ore {loc:%H:%M}")
     fig.text(x0, 1 - 0.80 / Fh, quando_txt, fontsize=13, ha="left", va="center", color="#222222")
-    fig.text(xr, 1 - 0.36 / Fh, f"WRF {etichetta}", fontsize=16, fontweight="bold", ha="right", va="center", color="#1d4e89")
+    fig.text(xr, 1 - 0.36 / Fh, f"{NOME_MODELLO} {etichetta}", fontsize=16, fontweight="bold", ha="right", va="center", color="#1d4e89")
     fig.text(xr, 1 - 0.80 / Fh, f"+{ore}h", fontsize=13, fontweight="bold", ha="right", va="center", color="#555555")
     nota = p.get("nota", "")
     fig.text(x0, 0.08 / Fh, (nota + "\n" if nota else "") + f"{FONTE} · corsa {NOME_FORZANTE} delle {c:%H} UTC del {c:%d/%m}\n" + CREDITI,
@@ -1381,8 +1383,10 @@ def main():
     ap.add_argument("--forzante", default="ECMWF", choices=sorted(FORZANTI))
     ap.add_argument("--domini", default="", help="es. d03:300m:333 m (vuoto = 1 km e 3 km)")
     ap.add_argument("--essenziali", action="store_true", help="solo i parametri utili ad altissima risoluzione")
+    ap.add_argument("--modello", default="WRF", help="nome del modello scritto sulle mappe (WRF, MPAS...)")
     a = ap.parse_args()
-    global NOME_FORZANTE, FONTE, DOMINI, PARAMETRI
+    global NOME_FORZANTE, FONTE, DOMINI, PARAMETRI, NOME_MODELLO
+    NOME_MODELLO = a.modello
     NOME_FORZANTE, FONTE = a.forzante, FORZANTI[a.forzante]
     if a.domini:
         DOMINI = tuple(tuple(y.replace("_", " ") for y in x.split(":")) for x in a.domini.split(","))

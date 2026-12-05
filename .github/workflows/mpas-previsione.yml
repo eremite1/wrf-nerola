@@ -3,6 +3,8 @@ run-name: "MPAS Lazio 3 km: previsione di ${{ inputs.ore || 48 }} ore da ECMWF"
 # Previsione con MPAS-Atmosphere ad area limitata (esagoni di 3 km sul Lazio), partendo dagli stessi dati ECMWF del WRF.
 
 on:
+  schedule:
+    - cron: '41 7 * * *'          # ogni mattina, sulla corsa ECMWF delle 00
   workflow_dispatch:
     inputs:
       ore:
@@ -11,6 +13,10 @@ on:
       corsa:
         description: "corsa ECMWF AAAAMMGGHH (vuoto = l'ultima)"
         default: ""
+
+permissions:
+  contents: write
+  actions: read
 
 concurrency:
   group: mpas-previsione
@@ -47,7 +53,7 @@ jobs:
   previsione:
     needs: dati
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 300
+    timeout-minutes: 355
     env:
       ORE: ${{ inputs.ore || 48 }}
       CORSA: ${{ needs.dati.outputs.corsa }}
@@ -161,7 +167,7 @@ jobs:
           ulimit -s unlimited || true
           T0=$(date +%s)
           # al massimo 250 minuti: se non basta, nel registro resta quanto tempo serve per ogni passo
-          timeout 250m mpiexec -n 4 ./atmosphere_model || echo "MODELLO INTERROTTO O FALLITO (codice $?)"
+          timeout 315m mpiexec -n 4 ./atmosphere_model || echo "MODELLO INTERROTTO O FALLITO (codice $?)"
           grep -E "Timing for integration step" log.atmosphere.0000.out | head -3
           grep -E "Timing for integration step" log.atmosphere.0000.out | tail -3
           echo "passi fatti: $(grep -c 'Timing for integration step' log.atmosphere.0000.out)"
@@ -187,3 +193,59 @@ jobs:
             /home/runner/uscita
             /home/runner/run/log.*.0000.out
             /home/runner/ug/ungrib.log
+
+  mappe:
+    needs: [dati, previsione]
+    if: ${{ always() && needs.previsione.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CORSA: ${{ needs.dati.outputs.corsa }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Programmi
+        run: |
+          for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 python3-numpy python3-matplotlib python3-scipy
+      - uses: actions/download-artifact@v4
+        with:
+          name: mpas-previsione
+          path: /home/runner/art
+      - name: Confini e nomi dei paesi (dalla cache del WRF)
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sfondo
+          key: sfondo-v4
+      - name: Mappe con la grafica del sito
+        run: |
+          NPZ=$(find /home/runner/art -name mpas_tutto.npz | head -1)
+          python3 mpas/per_mappe.py "$NPZ" /home/runner/uscite
+          python3 mappe.py --uscite /home/runner/uscite --corsa "$CORSA" --out /home/runner/pubblico --sfondo /home/runner/sfondo \
+                           --forzante MPAS --modello MPAS --domini "d01:3km:3_km"
+          ls /home/runner/pubblico | head
+      - name: Pubblico nel ramo "risultati" (sottocartella mpas) e i dati grezzi in "mpas-risultati"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REMOTO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          RAMO=/home/runner/ramo
+          for prova in 1 2 3; do
+            rm -rf "$RAMO" && mkdir -p "$RAMO"
+            ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git archive FETCH_HEAD | tar -x )
+            rm -rf "$RAMO/.git" "$RAMO/mpas" && mkdir -p "$RAMO/mpas"
+            cp -a /home/runner/pubblico/. "$RAMO/mpas/"
+            rm -f "$RAMO/mpas/index.html"
+            cp pagina/index.html "$RAMO/index.html"
+            ( cd "$RAMO"
+            git init -q -b risultati
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -q -m "MPAS: mappe della corsa $CORSA"
+            git push -q -f "$REMOTO" risultati ) && break
+            sleep 20
+          done
+          G=/home/runner/grezzi && rm -rf $G && mkdir -p $G && cd $G
+          cp "$(find /home/runner/art -name mpas_tutto.npz | head -1)" . ; echo "$CORSA" > corsa.txt
+          git init -q -b mpas-risultati && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "MPAS: dati della corsa $CORSA" && git push -q -f "$REMOTO" mpas-risultati

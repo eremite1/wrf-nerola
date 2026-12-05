@@ -1,6 +1,6 @@
 name: "MPAS · pubblica"
-run-name: "MPAS: risultati di una previsione nel ramo mpas-risultati"
-# Copia i risultati di una previsione MPAS (artefatto) nel ramo "mpas-risultati", da cui il sito e le mappe li leggono.
+run-name: "MPAS: mappe di una previsione gia' fatta"
+# Rifa' mappe e pubblicazione di una previsione MPAS gia' calcolata (dal suo artefatto).
 
 on:
   workflow_dispatch:
@@ -8,33 +8,65 @@ on:
       run_id:
         description: "numero dell'esecuzione di MPAS · previsione"
         required: true
-  workflow_call:
-    inputs:
-      run_id:
-        type: string
-        required: true
 
 permissions:
   contents: write
   actions: read
 
 jobs:
-  pubblica:
+  mappe:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
     steps:
+      - uses: actions/checkout@v4
+      - name: Programmi
+        run: |
+          for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; sleep 45; done
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 python3-numpy python3-matplotlib python3-scipy
       - uses: actions/download-artifact@v4
         with:
           name: mpas-previsione
           run-id: ${{ inputs.run_id }}
           github-token: ${{ github.token }}
           path: /home/runner/art
-      - name: Nel ramo mpas-risultati
+      - name: Corsa
+        run: echo "CORSA=$(cat $(find /home/runner/art -name corsa.txt | head -1))" >> $GITHUB_ENV
+      - name: Confini e nomi dei paesi (dalla cache del WRF)
+        uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/sfondo
+          key: sfondo-v4
+      - name: Mappe con la grafica del sito
         run: |
-          find /home/runner/art -type f | head -40
-          mkdir -p /home/runner/ramo && cd /home/runner/ramo
-          git init -q -b mpas-risultati
-          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp -r /home/runner/art/uscita/. . 2>/dev/null || find /home/runner/art -name '*.npz' -o -name '*.png' -o -name 'corsa.txt' | xargs -I{} cp {} .
-          ls -la
-          git add -A && git commit -qm "MPAS: risultati della corsa $(cat corsa.txt 2>/dev/null)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" mpas-risultati
+          NPZ=$(find /home/runner/art -name mpas_tutto.npz | head -1)
+          python3 mpas/per_mappe.py "$NPZ" /home/runner/uscite
+          python3 mappe.py --uscite /home/runner/uscite --corsa "$CORSA" --out /home/runner/pubblico --sfondo /home/runner/sfondo \
+                           --forzante MPAS --modello MPAS --domini "d01:3km:3_km"
+          ls /home/runner/pubblico | head
+      - name: Pubblico nel ramo "risultati" (sottocartella mpas) e i dati grezzi in "mpas-risultati"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          REMOTO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          RAMO=/home/runner/ramo
+          for prova in 1 2 3; do
+            rm -rf "$RAMO" && mkdir -p "$RAMO"
+            ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git archive FETCH_HEAD | tar -x )
+            rm -rf "$RAMO/.git" "$RAMO/mpas" && mkdir -p "$RAMO/mpas"
+            cp -a /home/runner/pubblico/. "$RAMO/mpas/"
+            rm -f "$RAMO/mpas/index.html"
+            cp pagina/index.html "$RAMO/index.html"
+            ( cd "$RAMO"
+            git init -q -b risultati
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -q -m "MPAS: mappe della corsa $CORSA"
+            git push -q -f "$REMOTO" risultati ) && break
+            sleep 20
+          done
+          G=/home/runner/grezzi && rm -rf $G && mkdir -p $G && cd $G
+          cp "$(find /home/runner/art -name mpas_tutto.npz | head -1)" . ; echo "$CORSA" > corsa.txt
+          git init -q -b mpas-risultati && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "MPAS: dati della corsa $CORSA" && git push -q -f "$REMOTO" mpas-risultati

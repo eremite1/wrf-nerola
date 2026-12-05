@@ -395,6 +395,7 @@ const CATENE = [
   { cartella: "iconeu", nome: "ICON-EU", descr: null },
   { cartella: "icon2i", nome: "ICON-2I", descr: null },
   { cartella: "corretto", nome: "corretto con stazioni e radar", descr: null },
+  { cartella: "mpas", nome: "MPAS", descr: "Lazio, circa 260 km", modello: "MPAS" },
 ];
 const versioni = {};
 function verDi(f) {
@@ -419,7 +420,8 @@ async function caricaCatene() {
       versioni[c.cartella] = sub.creato;
       for (const [k, v] of Object.entries(sub.domini)) {
         const voce = conPrefisso(v, c.cartella + "/");
-        voce.etichetta = c.cartella === "fine" ? v.etichetta : v.etichetta + " · " + c.nome;
+        voce.etichetta = c.cartella === "fine" || c.modello ? v.etichetta : v.etichetta + " · " + c.nome;
+        if (c.modello) voce.modello = c.modello;
         voce.descr = c.descr || (k === "1km" ? "zona di Nerola, circa 73 km" : "area più ampia, circa 240 km");
         voce.corsa = sub.corsa; voce.forzante = sub.forzante || (c.cartella === "fine" ? "ECMWF" : c.nome);
         if (c.cartella === "corretto" && sub.base) voce.forzante = "WRF " + sub.base + " corretto";
@@ -455,7 +457,7 @@ async function carica() {
     b.type = "button";
     b.title = v.descr || (k === "1km" ? "zona di Nerola, circa 73 km" : "area più ampia, circa 240 km");
     const pz = String(v.etichetta).split(" · ");
-    b.innerHTML = `<b>WRF ${pz[0]}</b><small>su ${pz[1] || indice.forzante || "ECMWF"}</small>`;
+    b.innerHTML = `<b>${v.modello || "WRF"} ${pz[0]}</b><small>su ${v.modello ? "ECMWF" : (pz[1] || indice.forzante || "ECMWF")}</small>`;
     b.onclick = () => { domBase = null; dom.value = k; dom.onchange(); };
     lm.appendChild(b);
   }
