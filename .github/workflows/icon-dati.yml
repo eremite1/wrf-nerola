@@ -23,7 +23,7 @@ jobs:
           curl -sS -m 40 -o /dev/null -w "DWD http %{http_code} in %{time_total}s\n" https://opendata.dwd.de/weather/nwp/icon-eu/grib/00/t/ || echo "DWD non raggiungibile"
           curl -sS -m 40 -4 -o /dev/null -w "DWD ipv4 http %{http_code} in %{time_total}s\n" https://opendata.dwd.de/ || true
           esplora() { u=$1; for i in 1 2 3 4 5 6; do echo "== $u"; L=$(curl -s -m 40 https://opendata.dwd.de/$u | grep -o 'href="[^"]*"' | sed 's/href=//;s/"//g' | grep -v '\.\./'); echo "$L" | head -30 | tr '\n' ' '; echo; n=$(echo "$L" | grep '/$' | tail -1); [ -z "$n" ] && break; u=$u$n; done; }
-          esplora weather/nwp/v1/m/icon-eu/p/T/; esplora weather/nwp/v1/m/icon-eu/p/T_SO/; esplora weather/nwp/v1/m/icon-eu/p/HHL/; curl -s -m 40 https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/ | grep -o 'href="[^"]*"' | sed 's/href=//' | tail -60 | tr '\n' ' ' 
+          esplora weather/nwp/v1/m/icon-eu/p/T/lvt1/150/lv1/74/r/2026-12-05T12%3A00/; esplora weather/nwp/v1/m/icon-eu/p/W_SO/; esplora weather/nwp/v1/m/icon-eu/p/T_G/
           C=$(for hh in 00 06 12 18; do wget -qO- https://opendata.dwd.de/weather/nwp/icon-eu/grib/$hh/t/ | grep -o "model-level_20[0-9]\{8\}_${F}_74_T" ; done | sed 's/model-level_//;s/_.*//' | sort | tail -1)
           echo "corsa $C"; [ -n "$C" ] && echo "CORSA=$C" >> $GITHUB_ENV
       - name: Scarica e rimappa
