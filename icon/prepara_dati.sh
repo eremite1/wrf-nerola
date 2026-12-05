@@ -24,18 +24,13 @@ scarica() {  # file lista -> grezzi/NNNN.grib2 (nomi univoci: sul server si chia
   xargs -P 24 -n 2 sh -c 'wget -q -O "$1" "$0" || rm -f "$1"' < $1.cop || true
   echo "scaricati $(ls grezzi | wc -l) su $(wc -l < $1)"
 }
-# griglia nativa di ICON-EU (i dati DWD v1 sono sulla griglia a triangoli, non su lat-lon)
-if [ ! -f griglia_eu.nc ]; then
-  L=$(curl -s -m 60 https://opendata.dwd.de/weather/lib/cdo/ | grep -o 'href="[^"]*"' | sed 's/href=//;s/"//g')
-  echo "lib/cdo: $(echo $L | tr '\n' ' ')"
-  F=$(echo "$L" | grep -i "0028" | grep -v "minimal\|lonlat\|weights" | head -1)
-  [ -z "$F" ] && F=$(echo "$L" | grep -i "icon_grid.*N02" | head -1)
-  echo "griglia ICON-EU: $F"
-  wget -q https://opendata.dwd.de/weather/lib/cdo/$F -O g.dl
-  case $F in *.bz2) bunzip2 -c g.dl > griglia_eu.nc ;; *) mv g.dl griglia_eu.nc ;; esac
+# griglia nativa di ICON-EU: costruita dai campi CLAT/CLON pubblicati con i dati (il file della griglia 62 non e' in lib/cdo)
+if [ ! -f griglia_eu.txt ]; then
+  wget -q "$B/CLAT/r/$R/s/PT000H00M.grib2" -O clat.grib2; wget -q "$B/CLON/r/$R/s/PT000H00M.grib2" -O clon.grib2
+  python3 $(dirname $0)/griglia_eu.py clat.grib2 clon.grib2 griglia_eu.txt
 fi
 porta() {  # $1 grib in, $2 griglia icon di arrivo, $3 nc out
-  cdo -s -f nc4 -z zip_1 remapdis,$2 -setgrid,griglia_eu.nc:1 $1 $3
+  cdo -s -f nc4 -z zip_1 remapdis,$2 -setgrid,griglia_eu.txt $1 $3
 }
 GD=$(ls $G/*_DOM01.nc | grep -v latbc | grep -v parent | grep -v latlon | head -1)
 GB=$(ls $G/*_latbc.grid.nc | head -1)
@@ -47,7 +42,6 @@ cdo -s select,name=HHL,h grezzi/*.grib2 hhl.grib2 2>/dev/null || grib_copy -w sh
 cat grezzi/*.grib2 > tutto.grib2
 echo "griglie nei dati:"; cdo -s griddes tutto.grib2 | grep -E "gridtype|gridsize|number|uuid" | sort | uniq -c
 grib_ls -p shortName,gridType,numberOfDataPoints,numberOfGridUsed tutto.grib2 | sort | uniq -c | sort -rn | head -30
-cdo -s griddes griglia_eu.nc 2>/dev/null | grep -E "gridsize|number" | head; ls -la griglia_eu.nc
 porta tutto.grib2 $GD $OUT/iniziali_${CORSA}.nc
 # --- condizioni al contorno
 for f in $(seq 0 $PASSO $ORE); do
