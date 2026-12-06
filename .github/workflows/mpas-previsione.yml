@@ -4,7 +4,7 @@ run-name: "MPAS Lazio 3 km: previsione di ${{ inputs.ore || 48 }} ore da ECMWF"
 
 on:
   schedule:
-    - cron: '41 7 * * *'          # ogni mattina, sulla corsa ECMWF delle 00
+    - cron: '41 7,19 * * *'       # due volte al giorno, sulle corse ECMWF delle 00 e delle 12
   workflow_dispatch:
     inputs:
       ore:

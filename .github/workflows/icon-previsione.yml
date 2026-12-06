@@ -1,7 +1,7 @@
 name: ICON-LAM Lazio 2 km - previsione da ICON-EU
 on:
   schedule:
-    - cron: '23 4 * * *'      # una volta al giorno, con la corsa ICON-EU della notte
+    - cron: '23 4,16 * * *'   # due volte al giorno, con le corse ICON-EU delle 00 e delle 12
   workflow_dispatch:
     inputs:
       ore: {description: "Ore di previsione", default: "48"}
