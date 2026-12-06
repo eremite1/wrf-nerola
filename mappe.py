@@ -1263,8 +1263,8 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
             color="#555555", ha="left", va="bottom", zorder=7,
             bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.85, edgecolor="none"))
     import textwrap
-    righe = textwrap.wrap(nota, 150) if nota else []
-    fig.text(x0, 0.08 / Fh, "\n".join(righe[:2] + textwrap.wrap(FONTE + " · " + CREDITI, 150)), ha="left", va="bottom", fontsize=6.3, color="#8a929c")
+    righe = textwrap.wrap(nota, 125) if nota else []
+    fig.text(x0, 0.08 / Fh, "\n".join(righe[:2] + textwrap.wrap(FONTE + " · " + CREDITI, 125)), ha="left", va="bottom", fontsize=6.3, color="#8a929c")
     pos = ax.get_position()
     layout = {"asse": [round(pos.x0, 5), round(pos.y0, 5), round(pos.width, 5), round(pos.height, 5)],
               "pixel": [int(round(FIG[0] * DPI)), int(round(FIG[1] * DPI))]}
