@@ -21,7 +21,12 @@ lista_iniz() {
 }
 scarica() {  # file lista -> grezzi/NNNN.grib2 (nomi univoci: sul server si chiamano tutti PTxxx.grib2)
   n=0; while read u; do n=$((n+1)); echo "$u grezzi/$(printf %05d $n).grib2"; done < $1 > $1.cop
-  xargs -P 24 -n 2 sh -c 'wget -q -O "$1" "$0" || rm -f "$1"' < $1.cop || true
+  for giro in 1 2 3 4; do      # i file che non arrivano si riprovano (un livello mancante ferma ICON)
+    while read u f; do [ -s "$f" ] || echo "$u $f"; done < $1.cop > $1.manca
+    [ -s $1.manca ] || break
+    [ $giro -gt 1 ] && { echo "riprovo $(wc -l < $1.manca) file"; sleep 20; }
+    xargs -P 24 -n 2 sh -c 'wget -q -T 60 -t 3 -O "$1" "$0" || rm -f "$1"' < $1.manca || true
+  done
   echo "scaricati $(ls grezzi | wc -l) su $(wc -l < $1)"
 }
 # griglia nativa di ICON-EU: costruita dai campi CLAT/CLON pubblicati con i dati (il file della griglia 62 non e' in lib/cdo)
