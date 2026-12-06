@@ -55,6 +55,7 @@ cat grezzi/*.grib2 > tutto.grib2
 echo "griglie nei dati:"; cdo -s griddes tutto.grib2 | grep -E "gridtype|gridsize|number|uuid" | sort | uniq -c
 grib_ls -p shortName,gridType,numberOfDataPoints,numberOfGridUsed tutto.grib2 | sort | uniq -c | sort -rn | head -30
 porta tutto.grib2 $GD tmp_i.nc
+echo "iniziali: istanti $(cdo -s showtimestamp tmp_i.nc 2>/dev/null)"
 # campi di superficie che il nuovo open data DWD non pubblica: sul Lazio niente ghiaccio marino, neve fresca e acqua intercettata nulle
 cdo -s -f nc4 -z zip_1 merge tmp_i.nc -expr,'FR_SEAICE=T_G*0;T_ICE=T_G;FRESHSNW=T_G*0;W_I=T_G*0' tmp_i.nc $OUT/iniziali_${CORSA}.nc
 cdo -s -f nc4 remapdis,$GD -setgrid,griglia_eu.txt -selname,HHL tutto.grib2 hhl_bordi.nc
@@ -69,6 +70,6 @@ for f in $(seq 0 $PASSO $ORE); do
   rm -f $OUT/latbc_${V}.nc
   # nomi dei campi esattamente come li chiama ICON (cosi' il bordo non dipende dal dizionario dei nomi)
   cdo -s -f nc4 -z zip_1 chname,wz,w,t,temp,q,qv,clwmr,qc,QI,qi,HHL,z_ifc -merge tmp_b.nc -settaxis,${V:0:4}-${V:4:2}-${V:6:2},${V:8:2}:00:00 hhl_bordi.nc $OUT/latbc_${V}.nc
-  echo "bordi +$F h: $(ls grezzi | wc -l) file"
+  echo "bordi +$F h: $(ls grezzi | wc -l) file, nome $V, istanti nel file: $(cdo -s showtimestamp $OUT/latbc_${V}.nc 2>/dev/null) (grib: $(cdo -s showtimestamp tmp_b.nc 2>/dev/null))"
 done
 ls -la $OUT
