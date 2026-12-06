@@ -34,6 +34,15 @@ def regolare(v):
     r[fuori] = np.nan
     return r.reshape(GLA.shape).astype("float32")
 
+# altri campi della diagnostica di MPAS, con il nome e le unita' del WRF (se mancano si saltano)
+EXTRA = {"T850": ("temperature_850hPa", 1, -273.15), "T500": ("temperature_500hPa", 1, -273.15),
+         "Z500": ("height_500hPa", 0.1, 0), "RH700": ("relhum_700hPa", 1, 0), "W700": ("w_700hPa", 1, 0),
+         "U850": ("uzonal_850hPa", 1, 0), "V850": ("umeridional_850hPa", 1, 0), "U700": ("uzonal_700hPa", 1, 0),
+         "V700": ("umeridional_700hPa", 1, 0), "U500": ("uzonal_500hPa", 1, 0), "V500": ("umeridional_500hPa", 1, 0),
+         "CAPE": ("cape", 1, 0), "SWDOWN": ("swdnb", 1, 0), "GLW": ("lwdnb", 1, 0), "TSK": ("skintemp", 1, 0),
+         "NUVB": ("cldfrac_low_UPP", 100, 0), "NUVM": ("cldfrac_mid_UPP", 100, 0), "NUVA": ("cldfrac_high_UPP", 100, 0),
+         "SNOWNC": ("snownc", 1, 0)}
+extra = {k: [] for k in EXTRA}
 file = sorted(glob.glob(os.path.join(cart, "diag.*.nc")))
 tempi, campi = [], {k: [] for k in ("T2", "Q2", "U10", "V10", "MSLP", "PIOGGIA", "NUVOLE", "RAFFICA")}
 for f in file:
@@ -49,9 +58,13 @@ for f in file:
     campi["PIOGGIA"].append(regolare(v["rainnc"][0] + (v["rainc"][0] if "rainc" in v else 0)))
     campi["NUVOLE"].append(regolare(v["cldfrac_tot_UPP"][0]) if "cldfrac_tot_UPP" in v else np.full(GLA.shape, np.nan, "float32"))
     campi["RAFFICA"].append(np.full(GLA.shape, np.nan, "float32"))
+    for k, (nome, scala, somma) in EXTRA.items():
+        extra[k].append(regolare(np.asarray(v[nome][0]) * scala + somma) if nome in v else None)
     d.close()
 np.savez_compressed(os.path.join(usc, "mpas_tutto.npz"), tempi=np.array(tempi), lat=glat, lon=glon, ter=regolare(ter),
-                    **{k: np.stack(v) for k, v in campi.items()})
+                    **{k: np.stack(v) for k, v in campi.items()},
+                    **{"X_" + k: np.stack(v) for k, v in extra.items() if v and all(x is not None for x in v)})
+print("campi in piu':", [k for k, v in extra.items() if v and all(x is not None for x in v)])
 print("istanti:", len(tempi), tempi[:1], tempi[-1:], "griglia", GLA.shape)
 
 import matplotlib

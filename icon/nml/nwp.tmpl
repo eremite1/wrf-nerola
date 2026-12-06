@@ -58,7 +58,23 @@
  include_last = .true.
  output_filename = 'icon_lazio'
  filename_format = '<output_filename>_<datetime2>'
- ml_varlist = 't_2m','td_2m','rh_2m','u_10m','v_10m','sp_10m','gust10','pres_msl','tot_prec','rain_gsp','snow_gsp','clct','clcl','clcm','clch','t_g','tqv','cape_ml','topography_c','fr_land'
+ ml_varlist = 't_2m','td_2m','rh_2m','u_10m','v_10m','sp_10m','gust10','pres_msl','tot_prec','rain_gsp','snow_gsp','clct','clcl','clcm','clch','t_g','tqv','cape_ml','topography_c','fr_land','rain_con','snow_con','sob_s','thb_s','w_so','t_so','hzerocl','snowlmt'
+ output_grid = .true.
+ remap = 1
+ reg_lon_def = 11.50, 0.02, 14.10
+ reg_lat_def = 41.30, 0.02, 43.00
+/
+&output_nml
+ filetype = 5
+ dom = 1
+ output_bounds = 0., 1000000., 3600.
+ steps_per_file = 1000
+ mode = 1
+ include_last = .true.
+ output_filename = 'icon_lazio_pl'
+ filename_format = '<output_filename>_<datetime2>'
+ pl_varlist = 'temp','u','v','w','rh','geopot'
+ p_levels = 85000.,70000.,50000.
  output_grid = .true.
  remap = 1
  reg_lon_def = 11.50, 0.02, 14.10

@@ -155,7 +155,10 @@ jobs:
              radtlw_interval="'00:30:00'" radtsw_interval="'00:30:00'" block_decomp_file_prefix="'lazio.graph.info.part.'"
           # elenchi dei campi da scrivere: quelli predefiniti di MPAS, piu' le nuvole e il riflettivita' se mancano
           ls stream_list.atmosphere.* 
-          for v in cldfrac_low_UPP cldfrac_mid_UPP cldfrac_high_UPP cldfrac_tot_UPP; do grep -qx "$v" stream_list.atmosphere.diagnostics || echo "manca $v"; done
+          # campi in piu' per le mappe: radiazione, temperatura della superficie, neve, nuvole per strati
+          for v in swdnb lwdnb skintemp snownc cldfrac_low_UPP cldfrac_mid_UPP cldfrac_high_UPP cldfrac_tot_UPP; do
+            grep -qx "$v" stream_list.atmosphere.diagnostics || { echo "aggiungo $v"; echo "$v" >> stream_list.atmosphere.diagnostics; }
+          done
           cat stream_list.atmosphere.diagnostics | tr '\n' ' '; echo
           grep -n "output_interval" streams.atmosphere
           $I stream streams.atmosphere input filename_template=lazio.init.nc

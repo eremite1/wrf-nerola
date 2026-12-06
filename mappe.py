@@ -1469,6 +1469,9 @@ def main():
         cand = candidati(sf, d["lat"], d["lon"], vicini=True)     # elenco completo (serve alla pagina per dire "x km da ...")
         imposta_geometria(d["lon"], d["lat"])
         scelti = cand if piccolo else candidati_capoluoghi(d["lat"], d["lon"])
+        if NOME_MODELLO != "WRF":      # MPAS e ICON-LAM: solo i capoluoghi del Lazio (nome intero) e Nerola
+            scelti = [dict(c, sigla=None) for c in candidati_capoluoghi(d["lat"], d["lon"])
+                      if c["nome"] == "Nerola" or c.get("sigla") in PROVINCE_LAZIO]
         etichette = posiziona_etichette(scelti, d["lon"], d["lat"], 14 if piccolo else 30, piccolo)
         print(dom, "etichette:", len(etichette), "su", len(cand), "candidati")
         lon0, lon1, lat0, lat1 = float(d["lon"].min()), float(d["lon"].max()), float(d["lat"].min()), float(d["lat"].max())

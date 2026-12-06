@@ -22,6 +22,12 @@ out = {
     "T2": T2, "Q2": z["Q2"], "U10": z["U10"], "V10": z["V10"], "PSFC": psfc.astype("float32"),
     "RAINNC": np.nan_to_num(z["PIOGGIA"]).astype("float32"), "RAINC": np.zeros_like(z["PIOGGIA"], dtype="float32"),
 }
+for k in z.files:                     # campi in piu' (alta quota, radiazione, nuvole per strati, CAPE...)
+    if k.startswith("X_"):
+        out[k[2:]] = z[k].astype("float32")
+if all(f"U{h}" in out for h in (850, 700, 500)):
+    out["USTEER"] = (out["U850"] + out["U700"] + out["U500"]) / 3
+    out["VSTEER"] = (out["V850"] + out["V700"] + out["V500"]) / 3
 if np.isfinite(z["NUVOLE"]).any():
     out["NUVT"] = (100 * z["NUVOLE"]).astype("float32")
 np.savez_compressed(os.path.join(sys.argv[2], "d01_b1.npz"), **out)
