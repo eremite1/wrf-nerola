@@ -61,8 +61,8 @@
  ml_varlist = 't_2m','td_2m','rh_2m','u_10m','v_10m','sp_10m','gust10','pres_msl','tot_prec','rain_gsp','snow_gsp','clct','clcl','clcm','clch','t_g','tqv','cape_ml','topography_c','fr_land','rain_con','snow_con','sob_s','thb_s','w_so','t_so','hzerocl','snowlmt'
  output_grid = .true.
  remap = 1
- reg_lon_def = 11.50, 0.02, 14.10
- reg_lat_def = 41.30, 0.02, 43.00
+ reg_lon_def = @LON0@, 0.02, @LON1@
+ reg_lat_def = @LAT0@, 0.02, @LAT1@
 /
 &output_nml
  filetype = 5
@@ -77,8 +77,8 @@
  p_levels = 85000.,70000.,50000.
  output_grid = .true.
  remap = 1
- reg_lon_def = 11.50, 0.02, 14.10
- reg_lat_def = 41.30, 0.02, 43.00
+ reg_lon_def = @LON0@, 0.02, @LON1@
+ reg_lat_def = @LAT0@, 0.02, @LAT1@
 /
 &nwp_phy_nml
  inwp_gscp = 2

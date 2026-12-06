@@ -51,7 +51,13 @@ jobs:
           INIZIO=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 UTC" +%Y-%m-%dT%H:00:00Z)
           FINE=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 UTC + ${{ inputs.ore || '48' }} hours" +%Y-%m-%dT%H:00:00Z)
           sed "s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/master.tmpl > icon_master.namelist
-          sed "s#@ECRAD@#$ECRAD#;s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#" ../icon/nml/nwp.tmpl > NAMELIST_NWP
+          # area delle mappe = area della griglia, meno una fascia di circa 20 km sui bordi (zona di raccordo)
+          read LON0 LON1 LAT0 LAT1 <<< $(python3 -c "
+          import netCDF4, numpy as np
+          d = netCDF4.Dataset('dom.nc'); la = np.degrees(d['clat'][:]); lo = np.degrees(d['clon'][:])
+          print(round(lo.min()+0.25, 2), round(lo.max()-0.25, 2), round(la.min()+0.2, 2), round(la.max()-0.2, 2))")
+          echo "area delle mappe: lon $LON0-$LON1, lat $LAT0-$LAT1"
+          sed "s#@ECRAD@#$ECRAD#;s#@INIZIO@#$INIZIO#;s#@FINE@#$FINE#;s#@LON0@#$LON0#g;s#@LON1@#$LON1#g;s#@LAT0@#$LAT0#g;s#@LAT1@#$LAT1#g" ../icon/nml/nwp.tmpl > NAMELIST_NWP
           echo "ecrad: $ECRAD"; ls -la . bordi; ldd bin/icon | grep -i "mpi\|not found"
       - name: Fa girare ICON
         working-directory: lavoro
