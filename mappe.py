@@ -1219,7 +1219,7 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
                     t.set_path_effects([pe.withStroke(linewidth=2, foreground="white")])
                     t.set_zorder(4)
     if p.get("frecce"):
-        s = 4 if etichetta == "3 km" else 3
+        s = max(3, int(round(lon.shape[1] / 32)))      # circa 30 frecce in larghezza, qualunque sia la griglia
         uk, vk = p["frecce"] if isinstance(p["frecce"], tuple) else ("U10", "V10")
         q = ax.quiver(lon[::s, ::s], lat[::s, ::s], d[uk][i][::s, ::s], d[vk][i][::s, ::s], color="white", scale=p.get("scala_frecce", 120),
                       width=0.0035, edgecolor="#222222", linewidth=0.4, zorder=2.5)
@@ -1264,7 +1264,7 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
             bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.85, edgecolor="none"))
     import textwrap
     righe = textwrap.wrap(nota, 150) if nota else []
-    fig.text(x0, 0.08 / Fh, "\n".join(righe[:2] + [FONTE + " · " + CREDITI]), ha="left", va="bottom", fontsize=6.3, color="#8a929c")
+    fig.text(x0, 0.08 / Fh, "\n".join(righe[:2] + textwrap.wrap(FONTE + " · " + CREDITI, 150)), ha="left", va="bottom", fontsize=6.3, color="#8a929c")
     pos = ax.get_position()
     layout = {"asse": [round(pos.x0, 5), round(pos.y0, 5), round(pos.width, 5), round(pos.height, 5)],
               "pixel": [int(round(FIG[0] * DPI)), int(round(FIG[1] * DPI))]}
