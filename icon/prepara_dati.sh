@@ -64,7 +64,8 @@ for f in $(seq 0 $PASSO $ORE); do
   scarica lf.txt
   cat grezzi/*.grib2 $( [ -f hhl.grib2 ] && echo hhl.grib2 ) > tutto.grib2
   porta tutto.grib2 $GD tmp_b.nc
-  V=$(date -u -d "${CORSA:0:8} ${CORSA:8:2}:00 UTC + $f hours" +%Y%m%d%H)
+  B0=$(date -u -d "${CORSA:0:4}-${CORSA:4:2}-${CORSA:6:2}T${CORSA:8:2}:00:00Z" +%s)
+  V=$(date -u -d "@$((B0 + f * 3600))" +%Y%m%d%H)
   rm -f $OUT/latbc_${V}.nc
   # nomi dei campi esattamente come li chiama ICON (cosi' il bordo non dipende dal dizionario dei nomi)
   cdo -s -f nc4 -z zip_1 chname,wz,w,t,temp,q,qv,clwmr,qc,QI,qi,HHL,z_ifc -merge tmp_b.nc -settaxis,${V:0:4}-${V:4:2}-${V:6:2},${V:8:2}:00:00 hhl_bordi.nc $OUT/latbc_${V}.nc
