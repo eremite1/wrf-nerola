@@ -9,11 +9,11 @@ R="${CORSA:0:4}-${CORSA:4:2}-${CORSA:6:2}T${CORSA:8:2}%3A00"
 mkdir -p $OUT grezzi
 ml() { echo "$B/$1/lvt1/150/lv1/$2/r/$R/s/PT$3H00M.grib2"; }
 lista() {  # $1 ora (FFF)
-  for v in U V T P QV QC QI QR QS; do for l in $(seq 1 74); do ml $v $l $1; done; done
+  for v in U V T P QV QC QI; do for l in $(seq 1 74); do ml $v $l $1; done; done
   for l in $(seq 1 75); do ml W $l $1; done
 }
 lista_iniz() {
-  for v in T_G QV_S T_SNOW W_SNOW RHO_SNOW H_SNOW FRESHSNW FR_ICE T_ICE H_ICE Z0 W_I SNOWC; do echo "$B/$v/r/$R/s/PT000H00M.grib2"; done
+  for v in T_G QV_S T_SNOW W_SNOW RHO_SNOW H_SNOW T_ICE H_ICE Z0; do echo "$B/$v/r/$R/s/PT000H00M.grib2"; done
   for l in 0.0 0.005 0.02 0.06 0.18 0.54 1.62 4.86 14.58; do echo "$B/T_SO/lvt1/106/lv1/$l/r/$R/s/PT000H00M.grib2"; done
   for l in 0.0 0.01 0.03 0.09 0.27 0.81 2.43 7.29; do
     echo "$B/W_SO/lvt1/106/lv1/$l/r/$R/s/PT000H00M.grib2"; echo "$B/W_SO_ICE/lvt1/106/lv1/$l/r/$R/s/PT000H00M.grib2"; done
