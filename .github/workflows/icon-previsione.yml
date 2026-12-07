@@ -4,7 +4,7 @@ on:
     inputs:
       ore: {description: "Ore di previsione", default: "48"}
       corsa: {description: "Corsa ICON-EU AAAAMMGGHH (vuoto = l'ultima delle 00/12)", default: ""}
-      processi: {description: "Processi MPI", default: "4"}
+      processi: {description: "Processi MPI (4 di calcolo + 1 scrittura + 1 lettura bordi)", default: "6"}
 run-name: "ICON-LAM ${{ inputs.corsa || 'ultima corsa' }}"
 permissions:
   contents: write
@@ -61,7 +61,7 @@ jobs:
         run: |
           ulimit -s unlimited
           export OMP_NUM_THREADS=1 UCX_TLS=self,sm UCX_WARN_UNUSED_ENV_VARS=n
-          timeout 330m mpirun --oversubscribe -n ${{ inputs.processi || '4' }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; grep -a -v "HDF5-DIAG\|^  #0\|^    major\|^    minor\|backtrace" icon.log > pulito.log; grep -a -B30 -m1 "FINISH" pulito.log | cut -c1-220; echo "=== FINE DEL LOG ==="; tail -40 pulito.log | cut -c1-220; exit 1; }
+          timeout 330m mpirun --oversubscribe -n ${{ inputs.processi || '6' }} ./bin/icon > icon.log 2>&1 || { echo "ICON fermato"; grep -a -v "HDF5-DIAG\|^  #0\|^    major\|^    minor\|backtrace" icon.log > pulito.log; grep -a -B30 -m1 "FINISH" pulito.log | cut -c1-220; echo "=== FINE DEL LOG ==="; tail -40 pulito.log | cut -c1-220; exit 1; }
           tail -15 icon.log; ls -la icon_lazio* 
       - name: Confini e nomi dei paesi (dalla cache del WRF)
         uses: actions/cache/restore@v4
