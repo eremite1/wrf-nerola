@@ -66,6 +66,23 @@ jobs:
                 gh workflow run previsione-catena.yml --repo "$GITHUB_REPOSITORY" --ref main -f catena="$c" -f corsa="$DISP" || true
               fi
             done
+            # modelli MPAS e ICON-LAM: corse delle 00 e delle 12 (MPAS da ECMWF, ICON-LAM da ICON-EU)
+            for m in mpas iconlam; do
+              if [ "$m" = mpas ]; then
+                DISP=$(python3 scarica_ecmwf.py --trova --ore 48 2>/dev/null | tail -n 1); WF=mpas-previsione.yml
+                case "${DISP:8:2}" in 06|18) DISP=$(date -u -d "@$(( $(date -u -d "${DISP:0:4}-${DISP:4:2}-${DISP:6:2}T${DISP:8:2}:00:00Z" +%s) - 21600 ))" +%Y%m%d%H);; esac
+              else
+                DISP=$(bash icon/trova_corsa.sh 48 2>/dev/null); WF=icon-previsione.yml
+              fi
+              FATTA_M=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/risultati/$m/CORSA.txt" 2>/dev/null | grep -o '[0-9]\{10\}' | head -n 1 || true)
+              ATT_M=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow $WF --limit 10 --json status --jq '.[] | select(.status != "completed") | .status' 2>/dev/null | grep -c . || true)
+              echo "   $m: disponibile ${DISP:-?}, online ${FATTA_M:-?}, in calcolo $ATT_M"
+              case "$DISP" in [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) continue;; esac
+              if [ "$DISP" -gt "${FATTA_M:-0}" ] 2>/dev/null && [ "$ATT_M" -eq 0 ]; then
+                echo "  -> faccio partire $m con la corsa $DISP"
+                gh workflow run $WF --repo "$GITHUB_REPOSITORY" --ref main -f corsa="$DISP" || true
+              fi
+            done
             # varianti di fisica: una volta al giorno, quando la pubblicazione e' piu' vecchia di 20 ore
             FIS=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/fisica/indice.json" 2>/dev/null | grep -o '"aggiornato": "[^"]*"' | grep -o '20[0-9-]*T[0-9:]*' || true)
             ETA=99999; [ -n "$FIS" ] && ETA=$(( ($(date +%s) - $(date -u -d "${FIS}" +%s 2>/dev/null || echo 0)) / 3600 ))

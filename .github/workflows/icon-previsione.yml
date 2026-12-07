@@ -1,11 +1,11 @@
 name: ICON-LAM Lazio 2 km - previsione da ICON-EU
 on:
-  schedule:
-    - cron: '23 4,16 * * *'   # due volte al giorno, con le corse ICON-EU delle 00 e delle 12
   workflow_dispatch:
     inputs:
       ore: {description: "Ore di previsione", default: "48"}
+      corsa: {description: "Corsa ICON-EU AAAAMMGGHH (vuoto = l'ultima delle 00/12)", default: ""}
       processi: {description: "Processi MPI", default: "4"}
+run-name: "ICON-LAM ${{ inputs.corsa || 'ultima corsa' }}"
 permissions:
   contents: write
 jobs:
@@ -29,11 +29,7 @@ jobs:
           unzip -q zonda_lazio.zip -d zonda
       - name: Ultima corsa ICON-EU disponibile
         run: |
-          F=$(printf %03d ${{ inputs.ore || '48' }})
-          B=https://opendata.dwd.de/weather/nwp/v1/m/icon-eu/p/T/lvt1/150/lv1/74/r/
-          for r in $(curl -s -m 60 $B | grep -o 'href="20[^"]*"' | sed 's/href=//;s/"//g;s#/##' | sort -r); do
-            if curl -s -m 60 "$B$r/s/" | grep -q "PT${F}H00M"; then C=$(echo $r | sed 's/%3A00//;s/[-T]//g'); break; fi
-          done
+          C="${{ inputs.corsa }}"; [ -z "$C" ] && C=$(bash icon/trova_corsa.sh ${{ inputs.ore || '48' }})
           echo "corsa $C"; echo "CORSA=$C" >> $GITHUB_ENV
       - name: Dati iniziali e al contorno
         run: bash icon/prepara_dati.sh $CORSA ${{ inputs.ore || '48' }} 3 zonda/data/DOM01 dati 2> cdo_avvisi.log
@@ -89,7 +85,7 @@ jobs:
             ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git archive FETCH_HEAD | tar -x )
             rm -rf "$RAMO/.git" "$RAMO/iconlam" && mkdir -p "$RAMO/iconlam"
             cp -a /home/runner/pubblico/. "$RAMO/iconlam/"
-            rm -f "$RAMO/iconlam/index.html"
+            rm -f "$RAMO/iconlam/index.html"; echo "$CORSA" > "$RAMO/iconlam/CORSA.txt"
             cp pagina/index.html "$RAMO/index.html"
             ( cd "$RAMO"
             git init -q -b risultati

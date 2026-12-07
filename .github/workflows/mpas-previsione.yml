@@ -3,8 +3,6 @@ run-name: "MPAS Lazio 3 km: previsione di ${{ inputs.ore || 48 }} ore da ECMWF"
 # Previsione con MPAS-Atmosphere ad area limitata (esagoni di 3 km sul Lazio), partendo dagli stessi dati ECMWF del WRF.
 
 on:
-  schedule:
-    - cron: '41 7,19 * * *'       # due volte al giorno, sulle corse ECMWF delle 00 e delle 12
   workflow_dispatch:
     inputs:
       ore:
@@ -236,7 +234,7 @@ jobs:
             rm -rf "$RAMO" && mkdir -p "$RAMO"
             ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git archive FETCH_HEAD | tar -x )
             rm -rf "$RAMO/.git" "$RAMO/mpas" && mkdir -p "$RAMO/mpas"
-            cp -a /home/runner/pubblico/. "$RAMO/mpas/"
+            cp -a /home/runner/pubblico/. "$RAMO/mpas/"; echo "$CORSA" > "$RAMO/mpas/CORSA.txt"
             rm -f "$RAMO/mpas/index.html"
             cp pagina/index.html "$RAMO/index.html"
             ( cd "$RAMO"
