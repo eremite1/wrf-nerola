@@ -1,0 +1,25 @@
+name: Prova grafica (non tocca il sito)
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-numpy python3-matplotlib python3-scipy >/dev/null
+      - uses: actions/cache/restore@v4
+        with: {path: /home/runner/sfondo, key: sfondo-v4}
+      - name: Mappe MPAS di prova con la grafica nuova
+        run: |
+          git fetch -q --depth 1 origin mpas-risultati && git show FETCH_HEAD:mpas_tutto.npz > /tmp/mpas_tutto.npz && C=$(git show FETCH_HEAD:corsa.txt)
+          python3 mpas/per_mappe.py /tmp/mpas_tutto.npz /home/runner/uscite
+          python3 mappe.py --uscite /home/runner/uscite --corsa "$C" --out /home/runner/pubblico --sfondo /home/runner/sfondo \
+                           --forzante MPAS --modello MPAS --domini "d01:3km:3_km"
+      - name: Pubblica alcune immagini nel ramo prova-grafica
+        run: |
+          mkdir -p /tmp/p && cd /home/runner/pubblico/mappe/3km
+          for x in temperatura pioggia_totale vento t850 cape; do f=$(ls $x/*.png 2>/dev/null | sed -n 30p); [ -n "$f" ] && cp "$f" /tmp/p/$x.png; done
+          cd /tmp/p && git init -q -b prova-grafica && git add -A && git -c user.name=bot -c user.email=bot@x commit -qm prova \
+            && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prova-grafica

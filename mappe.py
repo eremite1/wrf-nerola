@@ -37,9 +37,12 @@ matplotlib.colormaps.register(mcolors.LinearSegmentedColormap.from_list("vento_m
     "#f4f9f4", "#c9ecc0", "#86d07f", "#3faf4f", "#f2e14c", "#f5a524", "#ec6a1c",
     "#d7301f", "#a50f3c", "#c51b8a", "#7a1fa2", "#3f0f7a"]), force=True)
 # palette identiche a quelle delle "Mappe dei modelli" del sito (meteo-mappe/motore/catalogo.py): stessi colori = stesse grandezze
+# stile Meteo2: colori vivaci, freddo viola-blu, zero gradi azzurro, mite verde, caldo giallo-arancio-rosso
 CMAP_TEMP_MN = mcolors.LinearSegmentedColormap.from_list("temp_mn", [
-    "#2c0a4a", "#5b2a8c", "#3f4fbf", "#2f8fd8", "#5cc8e8", "#a6e6d8", "#e9f7c7", "#fff3a6", "#ffd27a", "#ff9d4d", "#f45a2c",
-    "#c41e3a", "#7a0b2a"])
+    (0 / 75, "#f0b4ff"), (5 / 75, "#c86eff"), (10 / 75, "#8c28dc"), (15 / 75, "#4b14b4"), (20 / 75, "#1e3cc8"),
+    (25 / 75, "#0a78f0"), (30 / 75, "#28b4ff"), (33 / 75, "#7ddcf5"), (36 / 75, "#3cc88c"), (40 / 75, "#64d23c"),
+    (44 / 75, "#c8e632"), (48 / 75, "#fff03c"), (52 / 75, "#ffc81e"), (56 / 75, "#ff8c14"), (60 / 75, "#f04614"),
+    (65 / 75, "#c81428"), (70 / 75, "#8c0a3c"), (75 / 75, "#5a0050")])
 PIOGGIA_MN = ["#c8e6ff", "#96cdff", "#5aaaf5", "#1e78dc", "#00b45a", "#5ad200", "#c8e600", "#ffdc00", "#ffa000", "#ff3c00",
               "#c80078", "#800080"]
 NEVE_MN = ["#8fe3f0", "#4fcbe6", "#1fa9dc", "#1f7fd2", "#3d5ccc", "#6544c4", "#8f33b8", "#b5249e", "#d6197c", "#e8125a"]
@@ -1019,8 +1022,8 @@ def rilievo_rgb(sub, passo, lon_ini, lat_ini):
     alto = np.array([0.93, 0.93, 0.93])
     base = basso[None, None, :] * (1 - quota[..., None]) + alto[None, None, :] * quota[..., None]
     base = np.where((z <= 0)[..., None], np.array(COLORE_MARE_MN)[None, None, :], base)
-    ombra = np.clip((piano - hs) / piano, 0, 1) * 0.42     # versante in ombra: nero trasparente
-    luce = np.clip((hs - piano) / (1 - piano), 0, 1) * 0.22  # versante illuminato: bianco trasparente
+    ombra = np.clip((piano - hs) / piano, 0, 1) * 0.5      # versante in ombra: nero trasparente
+    luce = np.clip((hs - piano) / (1 - piano), 0, 1) * 0.25  # versante illuminato: bianco trasparente
     ov = np.zeros(z.shape + (4,))
     ov[..., :3] = np.where((hs < piano)[..., None], 0.0, 1.0)
     ov[..., 3] = np.where(hs < piano, ombra, luce)
@@ -1140,10 +1143,10 @@ def disegna_sfondo(ax, sfondo, sul_rilievo, dettaglio=True):
         if ls:
             ax.add_collection(LineCollection(ls, **stile))
     # stesso stile delle "Mappe dei modelli" del sito: confini sottili grigi, costa grigio scuro
-    linee("province", colors="#555555", linewidths=0.4, zorder=3)
-    linee("regioni", colors="#555555", linewidths=0.6, zorder=3)
-    linee("laghi", colors="#5a7a99", linewidths=0.4, zorder=3)
-    linee("costa", colors="#333333", linewidths=0.8, zorder=3)
+    linee("province", colors="#3a3a3a", linewidths=0.45, alpha=0.8, zorder=3)
+    linee("regioni", colors="#000000", linewidths=0.9, zorder=3)
+    linee("laghi", colors="#1f5fa8", linewidths=0.6, zorder=3)
+    linee("costa", colors="#000000", linewidths=1.0, zorder=3)
 
 
 def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
@@ -1154,7 +1157,10 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     fig = plt.figure(figsize=FIG, facecolor="white")
     ax = fig.add_axes(AREA_MAPPA)
     cax = fig.add_axes(AREA_LEGENDA)
-    ax.set_facecolor(COLORE_MARE_MN)           # come nelle "Mappe dei modelli": niente rilievo ombreggiato
+    ax.set_facecolor(COLORE_MARE_MN)
+    if ctx["rilievo"] is not None:             # ombre e luci del rilievo sopra i colori (stile Meteo2)
+        (_base, ombre), est = ctx["rilievo"]
+        ax.imshow(ombre, extent=est, origin="lower", aspect="auto", interpolation="bilinear", zorder=1.5)
     if "landmask" in d:                        # terra bianca, mare grigio-azzurro (dove il campo non ha colore)
         terra = np.where(np.asarray(d["landmask"]) > 0.5, 1.0, np.nan)
         ax.pcolormesh(lon, lat, terra, cmap=mcolors.ListedColormap(["white"]), vmin=0, vmax=2, shading="auto", zorder=0.5)
@@ -1192,14 +1198,14 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
             cm_d.set_under(cmap_t((liv[0] - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0])))
             cm_d.set_over(cmap_t((liv[-1] - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0])))
             norma = mcolors.BoundaryNorm(liv, cm_d.N)
-            ax.contourf(lon, lat, z, levels=liv, cmap=cm_d, norm=norma, extend="both", alpha=0.92, zorder=1)
+            ax.contourf(lon, lat, z, levels=liv, cmap=cm_d, norm=norma, extend="both", alpha=0.95, zorder=1)
             sm = mcm.ScalarMappable(norm=norma, cmap=cm_d)
             cb = fig.colorbar(sm, cax=cax, extend="both")
         elif p.get("livelli"):
             liv = np.array(p["livelli"], dtype=float)
             cmap_l = matplotlib.colormaps[p["cmap"]] if isinstance(p["cmap"], str) else p["cmap"]
             norma = mcolors.BoundaryNorm(liv, cmap_l.N, extend="max")
-            ax.contourf(lon, lat, np.clip(z, liv[0], None), levels=liv, cmap=cmap_l, norm=norma, extend="max", alpha=0.92, zorder=1)
+            ax.contourf(lon, lat, np.clip(z, liv[0], None), levels=liv, cmap=cmap_l, norm=norma, extend="max", alpha=0.95, zorder=1)
             sm = mcm.ScalarMappable(norm=norma, cmap=cmap_l)
             cb = fig.colorbar(sm, cax=cax, extend="max")
         else:
