@@ -19,7 +19,7 @@ jobs:
                            --forzante MPAS --modello MPAS --domini "d01:3km:3_km"
       - name: Pubblica alcune immagini nel ramo prova-grafica
         run: |
-          mkdir -p /tmp/p && cd /home/runner/pubblico/mappe/3km
-          for x in temperatura pioggia_totale vento t850 cape; do f=$(ls $x/*.png 2>/dev/null | sed -n 30p); [ -n "$f" ] && cp "$f" /tmp/p/$x.png; done
+          mkdir -p /tmp/p && ls /home/runner/pubblico /home/runner/pubblico/mappe; cd /home/runner/pubblico/mappe/*/
+          for x in temperatura pioggia_totale vento t850 cape; do f=$(ls $x/*.png 2>/dev/null | sed -n 20p); [ -z "$f" ] && f=$(ls $x/*.png 2>/dev/null | tail -1); [ -n "$f" ] && cp "$f" /tmp/p/$x.png; done
           cd /tmp/p && git init -q -b prova-grafica && git add -A && git -c user.name=bot -c user.email=bot@x commit -qm prova \
             && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prova-grafica
