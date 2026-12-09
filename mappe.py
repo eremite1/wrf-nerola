@@ -4,7 +4,7 @@
   mappe.py --uscite CARTELLA --corsa 2026102400 --out CARTELLA_PUBBLICA [--sfondo CARTELLA_SFONDO]
 
 Scrive:
-  mappe/<dominio>/<parametro>/AAAAMMGG_HH.png   (ora UTC nel nome del file)
+  mappe/<dominio>/<parametro>/AAAAMMGG_HH.webp  (ora UTC nel nome del file)
   dati/<dominio>/...                            (numeri per la pagina web: valori, griglia, serie orarie, quote)
   indice.json                                   (elenco di tutte le mappe, per la pagina web)
   meteogramma_nerola.png, d01_tutto.npz, d02_tutto.npz
@@ -1274,14 +1274,14 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     pos = ax.get_position()
     layout = {"asse": [round(pos.x0, 5), round(pos.y0, 5), round(pos.width, 5), round(pos.height, 5)],
               "pixel": [int(round(FIG[0] * DPI)), int(round(FIG[1] * DPI))]}
-    nome_file = f"{cartella}/{utc:%Y%m%d_%H}.png"
+    nome_file = f"{cartella}/{utc:%Y%m%d_%H}.webp"
     buf = io.BytesIO()
     fig.savefig(buf, dpi=DPI, format="png")
     plt.close(fig)
     buf.seek(0)
-    # palette a 256 colori (ottimizzata): le immagini pesano un terzo e la legenda resta fedele
-    Image.open(buf).convert("RGB").quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(nome_file, optimize=True)
-    return f"{utc:%Y%m%d_%H}.png", utc, z, layout
+    # formato WebP: a occhio uguale al PNG ma pesa circa un terzo (tutte le mappe devono stare sotto i 2 GB di GitHub)
+    Image.open(buf).convert("RGB").save(nome_file, "WEBP", quality=80, method=5)
+    return f"{utc:%Y%m%d_%H}.webp", utc, z, layout
 
 
 def quantizza(z, scala=10, clip=None):

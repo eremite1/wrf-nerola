@@ -238,6 +238,7 @@ jobs:
             rm -f "$RAMO/mpas/index.html"
             cp pagina/index.html "$RAMO/index.html"
             ( cd "$RAMO"
+            ( python3 -c "import PIL" 2>/dev/null || pip install -q --break-system-packages pillow >/dev/null 2>&1 ); python3 "$GITHUB_WORKSPACE/riduci_png.py" . || true   # immagini piu' leggere: il ramo deve stare sotto i 2 GB
             git init -q -b risultati
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

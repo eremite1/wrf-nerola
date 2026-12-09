@@ -151,6 +151,12 @@ jobs:
             for c in fine gfs iconeu icon2i corretto mpas iconlam; do [ -d "$RAMO/$c" ] && mv "$RAMO/$c" "/home/runner/tieni_$c"; done
             rm -rf "$RAMO" && cp -a /home/runner/pubblico "$RAMO"
             for c in fine gfs iconeu icon2i corretto mpas iconlam; do [ -d "/home/runner/tieni_$c" ] && mv "/home/runner/tieni_$c" "$RAMO/$c"; done
+            # le catene ferme da piu' di 5 giorni si tolgono (la pagina non le mostra piu' e appesantiscono il ramo)
+            for c in fine gfs iconeu icon2i corretto mpas iconlam; do
+              K=$(grep -o '[0-9]\{10\}' "$RAMO/$c/LEGGIMI.md" "$RAMO/$c/CORSA.txt" 2>/dev/null | head -n 1 | grep -o '[0-9]\{10\}$')
+              if [ -n "$K" ] && [ $(( $(date -u +%s) - $(date -u -d "${K:0:4}-${K:4:2}-${K:6:2}T${K:8:2}:00:00Z" +%s) )) -gt 432000 ]; then
+                echo "tolgo $c (corsa $K, ferma da piu' di 5 giorni)"; rm -rf "$RAMO/$c"; fi
+            done
           else
             # altra catena: solo la sua sottocartella (la pagina e i file comuni restano quelli della principale)
             rm -rf "$SOTTO" && mkdir -p "$SOTTO"
@@ -160,6 +166,7 @@ jobs:
             touch "$RAMO/.nojekyll"
           fi
           cd "$RAMO"
+          ( python3 -c "import PIL" 2>/dev/null || pip install -q --break-system-packages pillow >/dev/null 2>&1 ); python3 "$GITHUB_WORKSPACE/riduci_png.py" . || true   # immagini piu' leggere: il ramo deve stare sotto i 2 GB
           git init -q -b risultati
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
