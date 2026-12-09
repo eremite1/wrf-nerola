@@ -21,7 +21,7 @@ jobs:
           for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; echo "server dei programmi non raggiungibile, riprovo"; sleep 45; done
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 \
             gfortran gcc g++ make m4 csh perl file \
-            mpich libmpich-dev \
+            openmpi-bin libopenmpi-dev \
             libnetcdf-dev libnetcdff-dev netcdf-bin \
             libpng-dev zlib1g-dev cmake git
 
@@ -31,8 +31,8 @@ jobs:
           path: |
             /home/runner/wrf-src
             /home/runner/jasper
-          key: wrf-src-arm-v1-nessuna
-          restore-keys: wrf-src-arm-v1-
+          key: wrf-src-arm-v2-nessuna
+          restore-keys: wrf-src-arm-v2-
 
       - name: JasPer (lettore del formato GRIB2)
         run: |
@@ -95,7 +95,7 @@ jobs:
           path: |
             /home/runner/wrf-src
             /home/runner/jasper
-          key: wrf-src-arm-v1-${{ github.run_id }}
+          key: wrf-src-arm-v2-${{ github.run_id }}
 
       - name: WPS configure e compile
         run: |
@@ -136,7 +136,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: /home/runner/wrf-install
-          key: wrf-arm-v1-${{ github.run_id }}
+          key: wrf-arm-v2-${{ github.run_id }}
 
       - name: Log (solo se qualcosa va storto)
         if: failure()
