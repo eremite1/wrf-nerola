@@ -1,0 +1,17 @@
+name: Prova dati ICON-EU per il WRF (griglia nativa)
+on: workflow_dispatch
+jobs:
+  prova:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q omfiles fsspec s3fs pillow requests scipy numpy
+          git clone -q --depth 1 https://github.com/eremite1/meteo-mappe /home/runner/meteo-mappe
+          export MOTORE_MAPPE=/home/runner/meteo-mappe
+          for m in iconeu icon2i; do
+            C=$(python3 intermedio_icon.py --modello $m --trova --ore 48); echo "$m corsa $C"
+            mkdir -p /tmp/out_$m && time python3 intermedio_icon.py --modello $m --corsa $C --ore 3 --out /tmp/out_$m
+            ls -la /tmp/out_$m
+          done

@@ -31,7 +31,7 @@ from motore import fonti  # noqa: E402
 RIQUADRO = (7.0, 19.0, 37.0, 47.0)            # lon0, lon1, lat0, lat1: copre il dominio esterno a 9 km (circa 8,7-16,9 E, 39-45,2 N)
 # ICON-EU copre tutta l'Europa: si ritaglia piu' largo, cosi' basta anche per il dominio esterno grande (999 km, variante G1)
 RIQUADRO_LARGO = (4.0, 22.0, 35.0, 49.0)
-EU = "dwd_icon_eu"
+EU = "dwd_icon_eu_native"      # da dicembre 2026 Open-Meteo pubblica ICON-EU sulla griglia nativa a triangoli
 I2I = "italia_meteo_arpae_icon_2i"
 LIV_EU = [1000, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200, 150, 100, 70, 50]
 LIV_2I = [1000, 925, 850, 700, 500, 250]
@@ -81,6 +81,8 @@ class Lettore:
 
     def __call__(self, nome):
         la, lo, v = self.f.leggi(nome, self.riquadro)
+        if np.ndim(v) == 1:            # punti sparsi (triangoli di ICON): li porto su una griglia regolare di 0,0625 gradi
+            la, lo, v = sparsi_su_regolare(la, lo, v, self.riquadro)
         v = np.asarray(v, dtype="float64")
         if la[0] > la[-1]:
             la, v = la[::-1], v[::-1]
@@ -90,6 +92,26 @@ class Lettore:
 
     def chiudi(self):
         self.f.chiudi()
+
+
+_TRIANG = {}
+
+
+def sparsi_su_regolare(la, lo, v, riq, passo=0.0625):
+    """Interpolazione lineare dai centri dei triangoli di ICON a una griglia regolare (la triangolazione si calcola una volta)."""
+    from scipy.interpolate import LinearNDInterpolator
+    from scipy.spatial import Delaunay
+    chiave = (la.size, float(la[0]), float(lo[0]))
+    if chiave not in _TRIANG:
+        lat_r = np.arange(riq[2], riq[3] + 1e-6, passo)
+        lon_r = np.arange(riq[0], riq[1] + 1e-6, passo)
+        LA, LO = np.meshgrid(lat_r, lon_r, indexing="ij")
+        _TRIANG[chiave] = (Delaunay(np.column_stack([lo, la])), lat_r, lon_r, np.column_stack([LO.ravel(), LA.ravel()]))
+    tri, lat_r, lon_r, pts = _TRIANG[chiave]
+    g = LinearNDInterpolator(tri, np.asarray(v, dtype="float64"))(pts).reshape(lat_r.size, lon_r.size)
+    if np.isnan(g).any():
+        g = riempi(g)
+    return lat_r, lon_r, g
 
 
 def uv_da_velocita(vel, dire):
