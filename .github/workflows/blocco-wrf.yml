@@ -50,7 +50,7 @@ jobs:
       - name: Programmi necessari
         run: |
           for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; echo "server dei programmi non raggiungibile, riprovo"; sleep 45; done
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 mpich libnetcdf-dev libnetcdff-dev python3-numpy python3-netcdf4
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 openmpi-bin libopenmpi-dev libnetcdf-dev libnetcdff-dev python3-numpy python3-netcdf4
 
       - name: Libero spazio sul disco
         # i programmi preinstallati che non servono occupano decine di GB: senza toglierli la catena ECMWF con l'1 km
@@ -67,8 +67,8 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: /home/runner/wrf-install
-          key: wrf-arm-v1-cerca
-          restore-keys: wrf-arm-v1-
+          key: wrf-arm-v2-cerca
+          restore-keys: wrf-arm-v2-
           fail-on-cache-miss: true
 
       - name: Recupero lo stato del blocco prima
@@ -104,7 +104,7 @@ jobs:
             rm -f rsl.*
             echo "== wrf.exe da +${DA} h a +${A} h, 4 processi, passo $TENTATIVO ($(date -u +%H:%M) UTC)"
             set +e
-            mpirun -np 4 ./wrf.exe > wrf_stdout.log 2>&1
+            mpirun --oversubscribe -np 4 ./wrf.exe > wrf_stdout.log 2>&1
             RC=$?
             set -e
             MODO="$TENTATIVO"

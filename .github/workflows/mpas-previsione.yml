@@ -81,8 +81,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: /home/runner/wrf-install
-          key: wrf-arm-v1-cerca
-          restore-keys: wrf-arm-v1-
+          key: wrf-arm-v2-cerca
+          restore-keys: wrf-arm-v2-
           fail-on-cache-miss: true
 
       - uses: actions/download-artifact@v4

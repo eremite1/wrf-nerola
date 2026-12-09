@@ -111,13 +111,13 @@ jobs:
       - name: Programmi
         run: |
           for i in 1 2 3 4; do sudo apt-get update -qq --error-on=any -o Acquire::Retries=5 && break; echo "server dei programmi non raggiungibile, riprovo"; sleep 45; done
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 tcsh mpich \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq -o Acquire::Retries=5 tcsh openmpi-bin libopenmpi-dev \
             libnetcdf-dev libnetcdff-dev libpng-dev zlib1g-dev python3-numpy python3-netcdf4 >/dev/null
       - uses: actions/cache/restore@v4
         with:
           path: /home/runner/wrf-install
-          key: wrf-arm-v1-cerca
-          restore-keys: wrf-arm-v1-
+          key: wrf-arm-v2-cerca
+          restore-keys: wrf-arm-v2-
           fail-on-cache-miss: true
       - uses: actions/cache/restore@v4
         with:
@@ -169,10 +169,10 @@ jobs:
             python3 "$GITHUB_WORKSPACE/namelist.py" --corsa "$CORSA" --da 0 --a "$ORE" --nlev "$NLEV" --nsoil "$NSOIL" --domini 1 --fisica "$FISICA" $OPZ > namelist.input
             grep -E "mp_physics|bl_pbl|sf_sfclay|sf_surface" namelist.input
             rm -f rsl.* wrfout_*
-            mpirun -np 1 ./real.exe > real.log 2>&1 || true
+            mpirun --oversubscribe -np 1 ./real.exe > real.log 2>&1 || true
             grep -q "SUCCESS COMPLETE REAL_EM" rsl.error.0000 || { tail -n 30 rsl.error.0000; exit 1; }
             rm -f rsl.*
-            mpirun -np 4 ./wrf.exe > wrf.log 2>&1 || true
+            mpirun --oversubscribe -np 4 ./wrf.exe > wrf.log 2>&1 || true
             grep -q "SUCCESS COMPLETE WRF" rsl.error.0000 2>/dev/null && break
             echo "wrf.exe non riuscito con passo $TENTATIVO"; tail -n 20 rsl.error.0000 || true
           done
