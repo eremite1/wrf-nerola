@@ -759,10 +759,10 @@ PARAMETRI = [
      "scala": 1, "unita_dato": "", "etichetta_dato": "Tipo di precipitazione",
      "nota": "dalla temperatura di bulbo umido lungo tutta la colonna d'aria; mostrato dove cade almeno 0,1 mm in un'ora"},
     {"id": "quota_neve", "titolo": "Quota neve", "unita": "m", "calcola": lambda d, i: d["ZNEVE"][i],
-     "cmap": "RdYlBu_r", "limiti": (0, 3500), "passo": 3, "inizio": 0, "serve": "ZNEVE", "isolinee": True,
+     "cmap": "RdYlBu_r", "limiti": (0, 3500), "passo": 3, "inizio": 0, "serve": "ZNEVE", "isolinee": True, "passo_isolinee": 250, "levigature": 6,
      "nota": "quota più bassa a cui un fiocco arrivato dall'alto resta neve (bulbo umido ≤ 2 °C e fusione sopra di lui sotto la soglia di Bourgouin)"},
     {"id": "zero_termico", "titolo": "Zero termico (isoterma 0 °C)", "unita": "m", "calcola": lambda d, i: d["ZT0"][i],
-     "cmap": "RdYlBu_r", "limiti": "auto", "isolinee": True, "passo": 3, "inizio": 0, "serve": "ZT0",
+     "cmap": "RdYlBu_r", "limiti": "auto", "isolinee": True, "passo_isolinee": 100, "levigature": 6, "passo": 3, "inizio": 0, "serve": "ZT0",
      "nota": "quota sopra la quale la temperatura dell'aria è sotto 0 °C (non coincide con la quota neve)"},
     {"id": "t850", "titolo": "Temperatura a 850 hPa (circa 1500 m)", "unita": "°C", "calcola": lambda d, i: d["T850"][i],
      "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "serve": "T850", "isolinee": True},
@@ -1234,7 +1234,7 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
         if p.get("isolinee"):
             passo = p.get("passo_isolinee") or passo_isolinee(vmin, vmax)
             livelli = np.arange(np.ceil(vmin / passo) * passo, vmax + 1e-9, passo)
-            zs = leviga(np.nan_to_num(z, nan=np.nanmean(z)))
+            zs = leviga(np.nan_to_num(z, nan=np.nanmean(z)), p.get("levigature", 2))
             if len(livelli) and np.nanmin(zs) < livelli.max() and np.nanmax(zs) > livelli.min():
                 cs = ax.contour(lon, lat, zs, levels=livelli, colors="#1a1a1a", linewidths=[1.3 if abs(l) < 1e-9 else 0.6 for l in livelli],
                                 alpha=0.8, zorder=2.5)
