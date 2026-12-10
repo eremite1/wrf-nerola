@@ -1245,9 +1245,10 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
         q = ax.quiver(lon[::s, ::s], lat[::s, ::s], d[uk][i][::s, ::s], d[vk][i][::s, ::s], color="white", scale=p.get("scala_frecce", 120),
                       width=0.0035, edgecolor="#222222", linewidth=0.4, zorder=2.5)
     disegna_sfondo(ax, ctx["sfondo"], ctx["rilievo"] is not None, dettaglio=ctx["piccolo"])
-    ax.set_xlim(lon.min(), lon.max())
-    ax.set_ylim(lat.min(), lat.max())
-    ax.set_aspect(1.0 / np.cos(np.radians(42.1)))
+    v = ctx["vista"]
+    ax.set_xlim(v[0], v[1])
+    ax.set_ylim(v[2], v[3])
+    ax.set_aspect("auto")
     ax.set_xticks([])
     ax.set_yticks([])
     for s_ in ax.spines.values():
