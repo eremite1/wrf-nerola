@@ -1114,9 +1114,8 @@ def posiziona_etichette(cand, lon, lat, massimo, piccolo=True):
     """Sceglie quali nomi scrivere e dove, in modo che non si sovrappongano. Ritorna [(nome, lat, lon, dx, dy, ha, va)]."""
     fig = plt.figure(figsize=FIG, dpi=DPI)
     ax = fig.add_axes(AREA_MAPPA)
-    v = ctx["vista"]
-    ax.set_xlim(v[0], v[1])
-    ax.set_ylim(v[2], v[3])
+    ax.set_xlim(lon.min(), lon.max())
+    ax.set_ylim(lat.min(), lat.max())
     ax.set_aspect("auto")
     ax.apply_aspect()
     fig.canvas.draw()
