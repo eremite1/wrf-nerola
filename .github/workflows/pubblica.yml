@@ -153,7 +153,7 @@ jobs:
             for c in fine gfs iconeu icon2i corretto mpas iconlam; do [ -d "/home/runner/tieni_$c" ] && mv "/home/runner/tieni_$c" "$RAMO/$c"; done
             # le catene ferme da piu' di 5 giorni si tolgono (la pagina non le mostra piu' e appesantiscono il ramo)
             for c in fine gfs iconeu icon2i corretto mpas iconlam; do
-              K=$(grep -o '[0-9]\{10\}' "$RAMO/$c/LEGGIMI.md" "$RAMO/$c/CORSA.txt" 2>/dev/null | head -n 1 | grep -o '[0-9]\{10\}$')
+              K=$(grep -o '[0-9]\{10\}' "$RAMO/$c/LEGGIMI.md" "$RAMO/$c/CORSA.txt" 2>/dev/null | head -n 1 | grep -o '[0-9]\{10\}$' || true)
               if [ -n "$K" ] && [ $(( $(date -u +%s) - $(date -u -d "${K:0:4}-${K:4:2}-${K:6:2}T${K:8:2}:00:00Z" +%s) )) -gt 432000 ]; then
                 echo "tolgo $c (corsa $K, ferma da piu' di 5 giorni)"; rm -rf "$RAMO/$c"; fi
             done
