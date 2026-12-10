@@ -101,8 +101,11 @@ CITTA_LAZIO = (("RM", 41.9028, 12.4964), ("LT", 41.4676, 12.9043), ("FR", 41.639
 def vista_di(lon, lat):
     """Il Lazio intero (come nelle Mappe dei modelli) se il dominio lo copre, altrimenti tutto il dominio (1 km, 333 m)."""
     l0, l1, a0, a1 = VISTA_LAZIO
-    if lon.min() <= l0 + 0.05 and lon.max() >= l1 - 0.05 and lat.min() <= a0 + 0.05 and lat.max() >= a1 - 0.05:
-        return VISTA_LAZIO
+    # bordo utile del dominio (la riga/colonna piu' interna, cosi' non restano strisce bianche)
+    x0, x1 = float(np.max(lon[:, 1])), float(np.min(lon[:, -2]))
+    y0, y1 = float(np.max(lat[1, :])), float(np.min(lat[-2, :]))
+    if x1 - x0 > 2.0 and y1 - y0 > 1.3:      # dominio grande (3 km, MPAS, ICON-LAM): la cartina del Lazio, tagliata dove il modello finisce
+        return max(l0, x0), min(l1, x1), max(a0, y0), min(a1, y1)
     return float(lon.min()), float(lon.max()), float(lat.min()), float(lat.max())
 
 
@@ -756,10 +759,10 @@ PARAMETRI = [
      "scala": 1, "unita_dato": "", "etichetta_dato": "Tipo di precipitazione",
      "nota": "dalla temperatura di bulbo umido lungo tutta la colonna d'aria; mostrato dove cade almeno 0,1 mm in un'ora"},
     {"id": "quota_neve", "titolo": "Quota neve", "unita": "m", "calcola": lambda d, i: d["ZNEVE"][i],
-     "cmap": "RdYlBu_r", "limiti": (0, 3500), "passo": 3, "inizio": 0, "serve": "ZNEVE", "isolinee": True, "passo_isolinee": 250,
+     "cmap": "RdYlBu_r", "limiti": (0, 3500), "passo": 3, "inizio": 0, "serve": "ZNEVE", "isolinee": True,
      "nota": "quota più bassa a cui un fiocco arrivato dall'alto resta neve (bulbo umido ≤ 2 °C e fusione sopra di lui sotto la soglia di Bourgouin)"},
     {"id": "zero_termico", "titolo": "Zero termico (isoterma 0 °C)", "unita": "m", "calcola": lambda d, i: d["ZT0"][i],
-     "cmap": "RdYlBu_r", "limiti": (0, 4500), "isolinee": True, "passo_isolinee": 250, "passo": 3, "inizio": 0, "serve": "ZT0",
+     "cmap": "RdYlBu_r", "limiti": "auto", "isolinee": True, "passo": 3, "inizio": 0, "serve": "ZT0",
      "nota": "quota sopra la quale la temperatura dell'aria è sotto 0 °C (non coincide con la quota neve)"},
     {"id": "t850", "titolo": "Temperatura a 850 hPa (circa 1500 m)", "unita": "°C", "calcola": lambda d, i: d["T850"][i],
      "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "serve": "T850", "isolinee": True},
@@ -1497,8 +1500,9 @@ def main():
             scelti = [dict(c, sigla=None) for c in candidati_capoluoghi(d["lat"], d["lon"])
                       if c["nome"] == "Nerola" or c.get("sigla") in PROVINCE_LAZIO]
         etichette = posiziona_etichette(scelti, d["lon"], d["lat"], 14 if piccolo else 30, piccolo)
-        if vista == VISTA_LAZIO:           # stesse citta' delle Mappe dei modelli
-            etichette = [(n, la, lo, 3, 0, "left", "center") for n, la, lo in CITTA_LAZIO]
+        if vista[1] - vista[0] > 2.0:      # stesse citta' delle Mappe dei modelli
+            etichette = [(n, la, lo, 3, 0, "left", "center") for n, la, lo in CITTA_LAZIO
+                         if vista[0] < lo < vista[1] and vista[2] < la < vista[3]]
         print(dom, "etichette:", len(etichette), "su", len(cand), "candidati")
         lon0, lon1, lat0, lat1 = float(d["lon"].min()), float(d["lon"].max()), float(d["lat"].min()), float(d["lat"].max())
         pezzo = ritaglia_dem(dem, lon0, lon1, lat0, lat1)
