@@ -118,7 +118,7 @@ jobs:
           # 1) condizioni iniziali
           $I namelist namelist.init_atmosphere init_case=7 start_time="'${START}'" stop_time="'${END}'" \
              nvertlevels=55 nsoillevels=4 nfglevels=38 nfgsoillevels=4 ztop=30000.0 \
-             met_prefix="'FILE'" sfc_prefix="'FILE'" fg_interval=10800 \
+             met_prefix="'FILE'" sfc_prefix="'FILE'" fg_interval=10800 use_spechumd=true \
              static_interp=false native_gwd_static=false vertical_grid=true met_interp=true input_sst=false frac_seaice=true \
              blend_bdy_terrain=true block_decomp_file_prefix="'lazio.graph.info.part.'"
           $I stream streams.init_atmosphere input filename_template=lazio.static.nc
@@ -132,7 +132,7 @@ jobs:
           cp ni.orig namelist.init_atmosphere; cp si.orig streams.init_atmosphere; rm -f lbc.*.nc
           $I namelist namelist.init_atmosphere init_case=9 start_time="'${START}'" stop_time="'${END}'" \
              nvertlevels=55 nsoillevels=4 nfglevels=38 nfgsoillevels=4 ztop=30000.0 \
-             met_prefix="'FILE'" fg_interval=10800 \
+             met_prefix="'FILE'" fg_interval=10800 use_spechumd=true \
              static_interp=false native_gwd_static=false vertical_grid=false met_interp=true input_sst=false frac_seaice=false \
              blend_bdy_terrain=false block_decomp_file_prefix="'lazio.graph.info.part.'"
           $I stream streams.init_atmosphere input filename_template=lazio.init.nc
