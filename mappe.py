@@ -92,15 +92,29 @@ GRADO_PER_KM_LAT = 1 / 111.0
 MARG = (0.35, 0.75, 1.65, 1.05, 5.2, 5.2)
 
 
-def imposta_geometria(lon, lat, altezza=5.2, larghezza_max=7.6):
-    """La figura si adatta alla forma dell'area: la mappa riempie il riquadro, senza bordi bianchi inutili."""
+# area delle "Mappe dei modelli" (meteo-mappe, area "lazio"): le mappe dei modelli di Nerola usano la stessa cartina
+VISTA_LAZIO = (11.3, 14.1, 41.0, 42.8)
+CITTA_LAZIO = (("RM", 41.9028, 12.4964), ("LT", 41.4676, 12.9043), ("FR", 41.6390, 13.3441), ("RI", 42.4036, 12.8634),
+               ("VT", 42.4204, 12.1081), ("Nerola", 42.1606, 12.7856))
+
+
+def vista_di(lon, lat):
+    """Il Lazio intero (come nelle Mappe dei modelli) se il dominio lo copre, altrimenti tutto il dominio (1 km, 333 m)."""
+    l0, l1, a0, a1 = VISTA_LAZIO
+    if lon.min() <= l0 + 0.05 and lon.max() >= l1 - 0.05 and lat.min() <= a0 + 0.05 and lat.max() >= a1 - 0.05:
+        return VISTA_LAZIO
+    return float(lon.min()), float(lon.max()), float(lat.min()), float(lat.max())
+
+
+def imposta_geometria(vista, altezza=4.15, larghezza_max=6.45):
+    """Stessa impaginazione delle Mappe dei modelli: carta piatta (gradi uguali), circa 1050 x 760 pixel."""
     global FIG, AREA_MAPPA, MARG
-    asp = (float(lon.max() - lon.min()) * np.cos(np.radians(42.1))) / float(lat.max() - lat.min())
+    asp = (vista[1] - vista[0]) / (vista[3] - vista[2])
     h = altezza
     w = h * asp
     if w > larghezza_max:
         w, h = larghezza_max, larghezza_max / asp
-    sx, sy, dx_, dy_ = 0.35, 0.75, 1.65, 1.05   # margini in pollici: sinistra, sotto, destra (barra colori), sopra (titolo)
+    sx, sy, dx_, dy_ = 0.2, 0.55, 1.0, 0.72   # margini in pollici: sinistra, sotto, destra (barra colori), sopra (titolo)
     FIG = (w + sx + dx_, h + sy + dy_)
     AREA_MAPPA = [sx / FIG[0], sy / FIG[1], w / FIG[0], h / FIG[1]]
     MARG = (sx, sy, dx_, dy_, w, h)
@@ -696,7 +710,7 @@ PARAMETRI = [
      "scala": 1, "unita_dato": "", "etichetta_dato": "Tempo previsto",
      "nota": "sintesi di nuvole, visibilità, pioviggine, pioggia, temporali e neve"},
     {"id": "temperatura", "titolo": "Temperatura a 2 m", "unita": "°C", "calcola": lambda d, i: d["T2"][i] - 273.15,
-     "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "isolinee": True},
+     "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "passo_isolinee": 2, "isolinee": True},
     {"id": "vento", "titolo": "Vento a 10 m", "unita": "km/h", "calcola": lambda d, i: np.hypot(d["U10"][i], d["V10"][i]) * 3.6,
      "cmap": "vento_mn", "limiti": (0, 60), "passo": 3, "inizio": 0, "frecce": True},
     {"id": "umidita", "titolo": "Umidità relativa a 2 m", "unita": "%", "calcola": lambda d, i: rh2(d)[i],
@@ -742,10 +756,10 @@ PARAMETRI = [
      "scala": 1, "unita_dato": "", "etichetta_dato": "Tipo di precipitazione",
      "nota": "dalla temperatura di bulbo umido lungo tutta la colonna d'aria; mostrato dove cade almeno 0,1 mm in un'ora"},
     {"id": "quota_neve", "titolo": "Quota neve", "unita": "m", "calcola": lambda d, i: d["ZNEVE"][i],
-     "cmap": "RdYlBu_r", "limiti": (0, 3500), "passo": 3, "inizio": 0, "serve": "ZNEVE",
+     "cmap": "RdYlBu_r", "limiti": (0, 3500), "passo": 3, "inizio": 0, "serve": "ZNEVE", "isolinee": True, "passo_isolinee": 250,
      "nota": "quota più bassa a cui un fiocco arrivato dall'alto resta neve (bulbo umido ≤ 2 °C e fusione sopra di lui sotto la soglia di Bourgouin)"},
     {"id": "zero_termico", "titolo": "Zero termico (isoterma 0 °C)", "unita": "m", "calcola": lambda d, i: d["ZT0"][i],
-     "cmap": "RdYlBu_r", "limiti": (0, 4500), "passo": 3, "inizio": 0, "serve": "ZT0",
+     "cmap": "RdYlBu_r", "limiti": (0, 4500), "isolinee": True, "passo_isolinee": 250, "passo": 3, "inizio": 0, "serve": "ZT0",
      "nota": "quota sopra la quale la temperatura dell'aria è sotto 0 °C (non coincide con la quota neve)"},
     {"id": "t850", "titolo": "Temperatura a 850 hPa (circa 1500 m)", "unita": "°C", "calcola": lambda d, i: d["T850"][i],
      "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "serve": "T850", "isolinee": True},
@@ -1100,9 +1114,10 @@ def posiziona_etichette(cand, lon, lat, massimo, piccolo=True):
     """Sceglie quali nomi scrivere e dove, in modo che non si sovrappongano. Ritorna [(nome, lat, lon, dx, dy, ha, va)]."""
     fig = plt.figure(figsize=FIG, dpi=DPI)
     ax = fig.add_axes(AREA_MAPPA)
-    ax.set_xlim(lon.min(), lon.max())
-    ax.set_ylim(lat.min(), lat.max())
-    ax.set_aspect(1.0 / np.cos(np.radians(42.1)))
+    v = ctx["vista"]
+    ax.set_xlim(v[0], v[1])
+    ax.set_ylim(v[2], v[3])
+    ax.set_aspect("auto")
     ax.apply_aspect()
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
@@ -1212,15 +1227,16 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
             ax.pcolormesh(lon, lat, z, cmap=p["cmap"], vmin=vmin, vmax=vmax, shading="auto" if np.isnan(z).any() else "gouraud", zorder=1)
             sm = mcm.ScalarMappable(norm=mcolors.Normalize(vmin, vmax), cmap=p["cmap"])
             cb = fig.colorbar(sm, cax=cax, extend="both" if p.get("limiti") != "auto" else "neither")
-        cb.set_label(p["unita"], fontweight="bold")
-        cb.ax.tick_params(labelsize=8.5)
-        if False and p.get("isolinee") and p.get("limiti") == "auto":
-            passo = passo_isolinee(vmin, vmax)
+        cb.set_label(p["unita"], fontsize=8.5, fontweight="bold")
+        cb.ax.tick_params(labelsize=7.5)
+        if p.get("isolinee"):
+            passo = p.get("passo_isolinee") or passo_isolinee(vmin, vmax)
             livelli = np.arange(np.ceil(vmin / passo) * passo, vmax + 1e-9, passo)
             zs = leviga(np.nan_to_num(z, nan=np.nanmean(z)))
             if len(livelli) and np.nanmin(zs) < livelli.max() and np.nanmax(zs) > livelli.min():
-                cs = ax.contour(lon, lat, zs, levels=livelli, colors="#1a1a1a", linewidths=0.7, alpha=0.7, zorder=2.5)
-                testi = ax.clabel(cs, fmt=lambda v: f"{v:g}", fontsize=8, inline=True, inline_spacing=3)
+                cs = ax.contour(lon, lat, zs, levels=livelli, colors="#1a1a1a", linewidths=[1.3 if abs(l) < 1e-9 else 0.6 for l in livelli],
+                                alpha=0.8, zorder=2.5)
+                testi = ax.clabel(cs, fmt=lambda v: f"{v:g}", fontsize=7, inline=True, inline_spacing=3)
                 for t in testi:
                     t.set_path_effects([pe.withStroke(linewidth=2, foreground="white")])
                     t.set_zorder(4)
@@ -1239,11 +1255,10 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
         s_.set_color("#111111")
         s_.set_linewidth(0.8)
     for nome, la, lo, dx, dy, ha, va in ctx["etichette"]:
-        ax.plot([lo], [la], marker="o", color="black", markersize=4, zorder=5)
-        ax.annotate(nome, (lo, la), textcoords="offset points", xytext=(3, 0), ha="left", va="center",
-                    fontsize=9, fontweight="bold", color="#111111", zorder=6,
-                    bbox=dict(boxstyle="square,pad=0.1", facecolor="white", edgecolor="none", alpha=0.75))
-    ax.text(0.988, 0.018, "www.meteonerola.it", transform=ax.transAxes, ha="right", va="bottom", fontsize=9, fontweight="bold",
+        ax.plot([lo], [la], marker="o", color="black", markersize=3.2, zorder=5)
+        ax.text(lo, la, " " + nome, ha="left", va="center", fontsize=7.5, fontweight="bold", color="#111111", zorder=6,
+                bbox=dict(boxstyle="square,pad=0.1", facecolor="white", edgecolor="none", alpha=0.75))
+    ax.text(0.988, 0.018, "www.meteonerola.it", transform=ax.transAxes, ha="right", va="bottom", fontsize=7.5, fontweight="bold",
             color="#111111", zorder=7, bbox=dict(boxstyle="round,pad=0.35", facecolor="white", edgecolor="#aaaaaa", alpha=0.9))
     utc, loc = quando(d["tempi"][i])
     utc0 = quando(d["tempi"][0])[0]
@@ -1251,21 +1266,23 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
     c = datetime.strptime(corsa, "%Y%m%d%H")
     sx, sy, dx_, dy_, w, h = MARG
     Fw, Fh = FIG
-    cax.set_position([(sx + w + 0.22) / Fw, sy / Fh + 0.01, 0.25 / Fw, h / Fh - 0.02])
+    cax.set_position([(sx + w + 0.15) / Fw, (sy + 0.07 * h) / Fh, 0.17 / Fw, 0.86 * h / Fh])
     xr = (Fw - 0.2) / Fw
     gg = ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"][loc.weekday()]
     mesi = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"]
     tit = p["titolo"]
-    spazio = Fw - sx - 0.2 - 2.1     # pollici disponibili per il titolo a sinistra di "WRF x km"
-    dim = max(10, min(20, spazio * 72 / (0.64 * len(tit))))
+    spazio = w - 1.6                 # pollici disponibili per il titolo a sinistra del nome del modello
+    dim = max(10, min(14, spazio * 72 / (0.62 * len(tit))))
     x0 = sx / Fw
-    fig.text(x0, 1 - 0.36 / Fh, tit, fontsize=dim, fontweight="bold", ha="left", va="center", color="#111111")
+    xr = (sx + w) / Fw
+    # come le Mappe dei modelli: titolo a sinistra, modello in blu a destra, sotto data e scadenza
+    fig.text(x0, 1 - 0.25 / Fh, tit, fontsize=dim, fontweight="bold", ha="left", va="center", color="#111111")
     quando_txt = f"{gg} {loc.day} {mesi[loc.month - 1]}" + (" · giornata intera" if p.get("giornata") else f", ore {loc:%H:%M}")
-    fig.text(x0, 1 - 0.80 / Fh, quando_txt, fontsize=13, ha="left", va="center", color="#222222")
-    fig.text(xr, 1 - 0.36 / Fh, f"{NOME_MODELLO} {etichetta}", fontsize=16, fontweight="bold", ha="right", va="center", color="#1d4e89")
-    fig.text(xr, 1 - 0.80 / Fh, f"+{ore}h", fontsize=13, fontweight="bold", ha="right", va="center", color="#555555")
+    fig.text(x0, (sy + h) / Fh + 0.012, quando_txt, fontsize=10.5, ha="left", va="bottom", color="#333333")
+    fig.text(xr, 1 - 0.25 / Fh, f"{NOME_MODELLO} {etichetta}", fontsize=11.5, fontweight="bold", ha="right", va="center", color="#1f4e79")
+    fig.text(xr, (sy + h) / Fh + 0.012, f"+{ore}h", fontsize=10.5, fontweight="bold", ha="right", va="bottom", color="#555555")
     nota = p.get("nota", "")
-    ax.text(0.012, 0.018, f"{NOME_MODELLO} {etichetta} da {NOME_FORZANTE} · corsa {c:%d/%m} {c:%H} UTC", transform=ax.transAxes, fontsize=7,
+    ax.text(0.012, 0.018, f"{NOME_MODELLO} {etichetta} da {NOME_FORZANTE} · corsa {c:%d/%m} {c:%H} UTC", transform=ax.transAxes, fontsize=6.3,
             color="#555555", ha="left", va="bottom", zorder=7,
             bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.85, edgecolor="none"))
     import textwrap
@@ -1473,12 +1490,15 @@ def main():
         lim = limiti_automatici(d, parametri, frames)
         piccolo = not etichetta.startswith("3 km")
         cand = candidati(sf, d["lat"], d["lon"], vicini=True)     # elenco completo (serve alla pagina per dire "x km da ...")
-        imposta_geometria(d["lon"], d["lat"])
+        vista = vista_di(d["lon"], d["lat"])
+        imposta_geometria(vista)
         scelti = cand if piccolo else candidati_capoluoghi(d["lat"], d["lon"])
         if NOME_MODELLO != "WRF":      # MPAS e ICON-LAM: solo i capoluoghi del Lazio (nome intero) e Nerola
             scelti = [dict(c, sigla=None) for c in candidati_capoluoghi(d["lat"], d["lon"])
                       if c["nome"] == "Nerola" or c.get("sigla") in PROVINCE_LAZIO]
         etichette = posiziona_etichette(scelti, d["lon"], d["lat"], 14 if piccolo else 30, piccolo)
+        if vista == VISTA_LAZIO:           # stesse citta' delle Mappe dei modelli
+            etichette = [(n, la, lo, 3, 0, "left", "center") for n, la, lo in CITTA_LAZIO]
         print(dom, "etichette:", len(etichette), "su", len(cand), "candidati")
         lon0, lon1, lat0, lat1 = float(d["lon"].min()), float(d["lon"].max()), float(d["lat"].min()), float(d["lat"].max())
         pezzo = ritaglia_dem(dem, lon0, lon1, lat0, lat1)
@@ -1486,7 +1506,7 @@ def main():
         if pezzo is not None:
             sub, passo, li, ai = pezzo
             rilievo = (rilievo_rgb(sub, passo, li, ai), [li, li + (sub.shape[1] - 1) * passo, ai, ai + (sub.shape[0] - 1) * passo])
-        ctx = {"sfondo": sf, "rilievo": rilievo, "etichette": etichette, "piccolo": piccolo, "sovra": 3 if piccolo else 2}
+        ctx = {"sfondo": sf, "rilievo": rilievo, "etichette": etichette, "piccolo": piccolo, "sovra": 3 if piccolo else 2, "vista": vista}
         voce = {"etichetta": etichetta, "parametri": {}}
         ny, nx = d["lat"].shape
         cart_dati = out / "dati" / cartella_dom
@@ -1514,7 +1534,7 @@ def main():
         np.ascontiguousarray(serie.transpose(2, 0, 1)).tofile(cart_dati / "serie.bin")                    # [punto, campo, t]
         luoghi = elenco_luoghi(sf, d["lat"], d["lon"], cand)
         voce.update({
-            "layout": {**layout, "estensione": [lon0, lon1, lat0, lat1], "ny": int(ny), "nx": int(nx)},
+            "layout": {**layout, "estensione": list(vista), "ny": int(ny), "nx": int(nx)},
             "griglia": f"dati/{cartella_dom}/griglia.bin",
             "serie": {"file": f"dati/{cartella_dom}/serie.bin", "n_t": n, "tempi": [quando(t)[0].strftime("%Y-%m-%dT%H:%MZ") for t in d["tempi"]],
                       "campi": [{"id": c[0], "titolo": c[1], "unita": c[2], "scala": c[3]} for c in campi]},

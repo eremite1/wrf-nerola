@@ -8,18 +8,19 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-numpy python3-matplotlib python3-scipy >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq python3-numpy python3-matplotlib python3-scipy python3-pil >/dev/null
       - uses: actions/cache/restore@v4
         with: {path: /home/runner/sfondo, key: sfondo-v4}
-      - name: Mappe MPAS di prova con la grafica nuova
+      - name: Mappe WRF 3 km di prova con l'impaginazione nuova
         run: |
-          git fetch -q --depth 1 origin mpas-risultati && git show FETCH_HEAD:mpas_tutto.npz > /tmp/mpas_tutto.npz && C=$(git show FETCH_HEAD:corsa.txt)
-          python3 mpas/per_mappe.py /tmp/mpas_tutto.npz /home/runner/uscite
-          python3 mappe.py --uscite /home/runner/uscite --corsa "$C" --out /home/runner/pubblico --sfondo /home/runner/sfondo \
-                           --forzante MPAS --modello MPAS --domini "d01:3km:3_km"
+          git clone -q --filter=blob:none --no-checkout --depth 1 -b risultati "https://github.com/${GITHUB_REPOSITORY}.git" /tmp/r
+          mkdir -p /home/runner/uscite && cd /tmp/r && git show HEAD:d01_tutto.npz > /home/runner/uscite/d01_b1.npz
+          C=$(git show HEAD:indice.json | python3 -c "import json,sys; print(json.load(sys.stdin)['corsa'])")
+          cd $GITHUB_WORKSPACE
+          python3 mappe.py --uscite /home/runner/uscite --corsa "$C" --out /home/runner/pubblico --sfondo /home/runner/sfondo --domini "d01:3km:3 km"
       - name: Pubblica alcune immagini nel ramo prova-grafica
         run: |
-          mkdir -p /tmp/p && ls /home/runner/pubblico /home/runner/pubblico/mappe; cd /home/runner/pubblico/mappe/*/
-          for x in temperatura pioggia_totale vento t850 cape; do f=$(ls $x/*.png 2>/dev/null | sed -n 20p); [ -z "$f" ] && f=$(ls $x/*.png 2>/dev/null | tail -1); [ -n "$f" ] && cp "$f" /tmp/p/$x.png; done
+          mkdir -p /tmp/p && cd /home/runner/pubblico/mappe/*/
+          for x in temperatura zero_termico pioggia_totale vento quota_neve; do f=$(ls $x/*.webp 2>/dev/null | sed -n 6p); [ -z "$f" ] && f=$(ls $x/*.webp 2>/dev/null | tail -1); [ -n "$f" ] && cp "$f" /tmp/p/$x.webp; done
           cd /tmp/p && git init -q -b prova-grafica && git add -A && git -c user.name=bot -c user.email=bot@x commit -qm prova \
             && git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prova-grafica
