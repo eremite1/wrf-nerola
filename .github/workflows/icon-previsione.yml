@@ -80,9 +80,9 @@ jobs:
         run: |
           REMOTO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           RAMO=/home/runner/ramo
-          for prova in 1 2 3; do
+          for prova in $(seq 1 10); do
             rm -rf "$RAMO" && mkdir -p "$RAMO"
-            ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git archive FETCH_HEAD | tar -x )
+            ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git rev-parse FETCH_HEAD > /home/runner/base_sha && git archive FETCH_HEAD | tar -x )
             rm -rf "$RAMO/.git" "$RAMO/iconlam" && mkdir -p "$RAMO/iconlam"
             cp -a /home/runner/pubblico/. "$RAMO/iconlam/"
             rm -f "$RAMO/iconlam/index.html"; echo "$CORSA" > "$RAMO/iconlam/CORSA.txt"
@@ -94,8 +94,8 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add -A
             git commit -q -m "ICON-LAM: mappe della corsa $CORSA"
-            git push -q -f "$REMOTO" risultati ) && break
-            sleep 20
+            git push -q --force-with-lease=risultati:$(cat /home/runner/base_sha) "$REMOTO" risultati ) && break
+            sleep $(( 15 + RANDOM % 45 ))
           done
       - uses: actions/upload-artifact@v4
         if: always()

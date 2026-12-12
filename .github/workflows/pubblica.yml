@@ -35,9 +35,6 @@ permissions:
 
 jobs:
   pubblica:
-    concurrency:
-      group: pubblica-risultati
-      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -136,15 +133,20 @@ jobs:
         run: |
           REMOTO="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           RAMO=/home/runner/ramo
-          rm -rf "$RAMO" && mkdir -p "$RAMO"
+          # Piu' catene possono pubblicare insieme: ognuna parte dall'ultima versione del ramo e la sostituisce solo se
+          # nel frattempo nessun altro l'ha cambiata (--force-with-lease); altrimenti rifa' tutto da capo con la versione nuova.
+          for prova in $(seq 1 10); do
+          rm -rf "$RAMO" /home/runner/tieni_* && mkdir -p "$RAMO"
           # contenuto attuale del ramo (serve per non cancellare le altre catene)
-          ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git archive FETCH_HEAD | tar -x ) || echo "ramo risultati vuoto"
+          BASE=""
+          ( cd "$RAMO" && git init -q && git fetch -q --depth 1 "$REMOTO" risultati && git rev-parse FETCH_HEAD > /home/runner/base_sha && git archive FETCH_HEAD | tar -x ) || echo "ramo risultati vuoto"
+          BASE=$(cat /home/runner/base_sha 2>/dev/null || true)
           rm -rf "$RAMO/.git"
           SOTTO="$RAMO${CARTELLA:+/$CARTELLA}"
           GIA=$(grep -o '[0-9]\{10\}' "$SOTTO/LEGGIMI.md" 2>/dev/null | head -n 1 || true)
           if [ -n "$GIA" ] && [ "$GIA" -gt "$CORSA" ] 2>/dev/null; then
             echo "Online c'e' gia' la corsa $GIA, piu' recente di $CORSA: non la sostituisco."
-            exit 0
+            OK=1; break
           fi
           if [ -z "$CARTELLA" ]; then
             # catena principale: sostituisco tutto tranne le sottocartelle delle altre catene
@@ -172,8 +174,13 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Previsione Nerola ${CARTELLA:-principale}, corsa $FORZANTE $CORSA, $ORE h"
-          git push -q -f "$REMOTO" risultati
-          echo "Pubblicato: https://github.com/${GITHUB_REPOSITORY}/tree/risultati${CARTELLA:+/$CARTELLA}"
+          if git push -q --force-with-lease=risultati:$BASE "$REMOTO" risultati; then
+            echo "Pubblicato: https://github.com/${GITHUB_REPOSITORY}/tree/risultati${CARTELLA:+/$CARTELLA}"; OK=1; break
+          fi
+          echo "Il ramo e' stato cambiato da un'altra catena mentre pubblicavo: riprovo ($prova)"
+          cd "$GITHUB_WORKSPACE"; sleep $(( 15 + RANDOM % 45 ))
+          done
+          [ "${OK:-0}" = 1 ] || { echo "::error::pubblicazione non riuscita dopo 10 tentativi"; exit 1; }
 
       - name: Se il controllo ha bocciato i risultati, li tengo per guardarli
         if: failure()
