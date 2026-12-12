@@ -83,6 +83,15 @@ jobs:
                 gh workflow run $WF --repo "$GITHUB_REPOSITORY" --ref main -f corsa="$DISP" || true
               fi
             done
+            # WRF corretto: appena la pagella ne prepara una versione nuova (l'avvio a orario di GitHub spesso salta)
+            NC=$(curl -fsSL "https://raw.githubusercontent.com/eremite1/meteo-mappe/pagella/corretto/corretto.json" 2>/dev/null | python3 -c "import json,sys;j=json.load(sys.stdin);print(j['base']+' '+j['corsa']+' '+j['creato'])" 2>/dev/null || true)
+            VC=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/risultati/corretto/indice.json" 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin).get('versione_corretto',''))" 2>/dev/null || true)
+            ATT_C=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow corretto.yml --limit 5 --json status --jq '.[] | select(.status != "completed") | .status' 2>/dev/null | grep -c . || true)
+            echo "   WRF corretto: pronto ${NC:-?}, online ${VC:-?}, in calcolo $ATT_C"
+            if [ -n "$NC" ] && [ "$NC" != "$VC" ] && [ "$ATT_C" -eq 0 ]; then
+              echo "  -> pubblico il WRF corretto nuovo"
+              gh workflow run corretto.yml --repo "$GITHUB_REPOSITORY" --ref main || true
+            fi
             # varianti di fisica: una volta al giorno, quando la pubblicazione e' piu' vecchia di 20 ore
             FIS=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/fisica/indice.json" 2>/dev/null | grep -o '"aggiornato": "[^"]*"' | grep -o '20[0-9-]*T[0-9:]*' || true)
             ETA=99999; [ -n "$FIS" ] && ETA=$(( ($(date +%s) - $(date -u -d "${FIS}" +%s 2>/dev/null || echo 0)) / 3600 ))
