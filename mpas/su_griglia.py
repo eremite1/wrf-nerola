@@ -29,6 +29,16 @@ dist, idx = albero.query(xyz(GLA.ravel(), GLO.ravel()), k=3)
 peso = 1 / np.maximum(dist, 1e-9)
 peso /= peso.sum(1, keepdims=True)
 fuori = dist[:, 0] * 6371 > 4.5          # oltre il bordo del cerchio
+# fascia di bordo: negli ultimi ~7 anelli di celle MPAS e' "forzato" dal modello esterno (zona di rilassamento) e fa
+# precipitazioni finte (l'anello di pioggia sul bordo). La togliamo: bdyMaskCell > 0 se c'e', altrimenti gli ultimi 35 km.
+if "bdyMaskCell" in s.variables:
+    bordo_cella = np.asarray(s["bdyMaskCell"][:]) > 0
+    fuori |= bordo_cella[idx[:, 0]]
+else:
+    c = xyz(la, lo).mean(0); c /= np.linalg.norm(c)
+    ang = lambda P: np.degrees(np.arccos(np.clip(P @ c, -1, 1))) * 111.2
+    R = ang(xyz(la, lo)).max()
+    fuori |= ang(xyz(GLA.ravel(), GLO.ravel())) > R - 35.0
 def regolare(v):
     r = (v[idx] * peso).sum(1)
     r[fuori] = np.nan
