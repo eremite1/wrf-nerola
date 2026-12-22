@@ -1,4 +1,6 @@
 name: "Previsione Nerola"
+# dal 23/12/2026 questo e' il WRF su ECMWF (3 km e 1 km) pubblicato in risultati/ecmwf/; il principale e' quello su ICON-EU
+# (previsione-catena.yml, catena iconeu)
 run-name: "Previsione Nerola ${{ inputs.ore || '72' }} h (blocchi da ${{ inputs.ore_blocco || '24' }}) ${{ inputs.corsa }}"
 
 # Previsione WRF a 3 km e 1 km su Nerola, con dati ECMWF IFS 0,1 gradi.
@@ -271,6 +273,7 @@ jobs:
     with:
       ore: "48"
       corsa: ${{ needs.prepara.outputs.corsa }}
+      cartella: ecmwf
 
   pubblica:
     needs: [dati, prepara, blocco1, blocco2, blocco3]
@@ -279,3 +282,4 @@ jobs:
     with:
       ore: ${{ inputs.ore || '72' }}
       corsa: ${{ needs.prepara.outputs.corsa }}
+      cartella: ecmwf

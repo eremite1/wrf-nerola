@@ -35,7 +35,7 @@ jobs:
           INIZIO=$(date +%s)
           while [ $(( ($(date +%s) - INIZIO) / 60 )) -lt 340 ]; do
             NUOVA=$(python3 scarica_ecmwf.py --trova --ore 72 2>/dev/null | tail -n 1 || true)
-            FATTA=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/risultati/LEGGIMI.md" 2>/dev/null \
+            FATTA=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/risultati/ecmwf/LEGGIMI.md" 2>/dev/null \
                     | grep -o '[0-9]\{10\}' | head -n 1 || true)
             ELENCO=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow previsione-nerola.yml --limit 20 --json status,displayTitle \
                      --jq '.[] | select(.status != "completed") | .displayTitle' 2>/dev/null || true)
@@ -51,11 +51,13 @@ jobs:
             # altre catene (333 m, GFS, ICON-EU, ICON-2I): parte ognuna quando esce una corsa nuova del suo modello
             for c in fine gfs iconeu icon2i; do
               case "$c" in
-                fine) DISP=$(python3 scarica_ecmwf.py --trova --ore 36 2>/dev/null | tail -n 1);;
+                fine) DISP=$(MOTORE_MAPPE=/tmp/meteo-mappe python3 intermedio_icon.py --modello iconeu --trova --ore 36 2>/dev/null | tail -n 1);;
+                iconeu) DISP=$(MOTORE_MAPPE=/tmp/meteo-mappe python3 intermedio_icon.py --modello iconeu --trova --ore 72 2>/dev/null | tail -n 1);;
                 gfs)  DISP=$(python3 scarica_gfs.py --trova --ore 48 2>/dev/null | tail -n 1);;
                 *)    DISP=$(MOTORE_MAPPE=/tmp/meteo-mappe python3 intermedio_icon.py --modello "$c" --trova --ore 48 2>/dev/null | tail -n 1);;
               esac
-              FATTA_C=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/risultati/$c/LEGGIMI.md" 2>/dev/null \
+              SC="$c/"; [ "$c" = iconeu ] && SC=""      # il principale (ICON-EU) sta nella radice del ramo
+              FATTA_C=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/risultati/${SC}LEGGIMI.md" 2>/dev/null \
                         | grep -o '[0-9]\{10\}' | head -n 1 || true)
               ATT_C=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow previsione-catena.yml --limit 20 --json status,displayTitle \
                       --jq ".[] | select(.status != \"completed\") | select(.displayTitle | startswith(\"Catena $c \")) | .displayTitle" 2>/dev/null | grep -c . || true)

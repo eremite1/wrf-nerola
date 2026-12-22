@@ -13,7 +13,7 @@ on:
     inputs:
       catena:
         type: choice
-        options: ["fine", "gfs", "iconeu", "icon2i"]
+        options: ["fine", "gfs", "iconeu", "icon2i"]   # iconeu = WRF principale (dal 23/12/2026)
         default: "fine"
       corsa:
         description: "Corsa AAAAMMGGHH (vuoto = l'ultima disponibile)"
@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       catena: ${{ steps.param.outputs.catena }}
+      cartella: ${{ steps.param.outputs.cartella }}
       forzante: ${{ steps.param.outputs.forzante }}
       ndom: ${{ steps.param.outputs.ndom }}
       ore: ${{ steps.param.outputs.ore }}
@@ -58,13 +59,16 @@ jobs:
             esac
           fi
           case "$SCELTA" in
-            fine) P="catena=fine forzante=ECMWF ndom=3 ore=36 bl=12";
+            fine) P="catena=fine forzante=ICONEU ndom=3 ore=36 bl=12";
                   echo "opzioni=--domini d03:300m:333_m --essenziali" >> "$GITHUB_OUTPUT";;
             gfs)  P="catena=gfs forzante=GFS ndom=2 ore=48 bl=24"; echo "opzioni=" >> "$GITHUB_OUTPUT";;
-            iconeu) P="catena=iconeu forzante=ICONEU ndom=2 ore=48 bl=24"; echo "opzioni=" >> "$GITHUB_OUTPUT";;
+            # dal 23/12/2026 il WRF su ICON-EU e' il principale: 3 km e 1 km, 72 ore, pubblicato nella radice del ramo
+            iconeu) P="catena=iconeu forzante=ICONEU ndom=2 ore=72 bl=24"; echo "opzioni=" >> "$GITHUB_OUTPUT";;
             icon2i) P="catena=icon2i forzante=ICON2I ndom=2 ore=48 bl=24"; echo "opzioni=" >> "$GITHUB_OUTPUT";;
             *) echo "catena sconosciuta: $SCELTA"; exit 1;;
           esac
+          C="$(echo "$P" | grep -o 'catena=[a-z0-9]*' | cut -d= -f2)"; [ "$C" = iconeu ] && C=""
+          echo "cartella=$C" >> "$GITHUB_OUTPUT"
           for kv in $P; do echo "$kv" >> "$GITHUB_OUTPUT"; echo "${kv%%=*}" | tr a-z A-Z | xargs -I{} echo "{}=${kv#*=}" >> "$GITHUB_ENV"; done
           cat "$GITHUB_OUTPUT"
 
@@ -322,7 +326,7 @@ jobs:
     with:
       ore: "24"
       corsa: ${{ needs.prepara.outputs.corsa }}
-      cartella: ${{ needs.dati.outputs.catena }}
+      cartella: ${{ needs.dati.outputs.cartella }}
       forzante: ${{ needs.dati.outputs.forzante }}
       domini: ${{ fromJSON(needs.dati.outputs.ndom) }}
       opzioni_mappe: ${{ needs.dati.outputs.opzioni }}
@@ -335,7 +339,7 @@ jobs:
     with:
       ore: ${{ needs.dati.outputs.ore }}
       corsa: ${{ needs.prepara.outputs.corsa }}
-      cartella: ${{ needs.dati.outputs.catena }}
+      cartella: ${{ needs.dati.outputs.cartella }}
       forzante: ${{ needs.dati.outputs.forzante }}
       domini: ${{ fromJSON(needs.dati.outputs.ndom) }}
       opzioni_mappe: ${{ needs.dati.outputs.opzioni }}
