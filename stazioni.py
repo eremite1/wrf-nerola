@@ -641,7 +641,7 @@ def registro_wrf():
     """id modello -> (cartella previsioni, suffisso colonna, nome, nota). Comprende tutti i WRF che girano."""
     r = {"wrf1": ("previsioni", "d02", "WRF 1 km · ECMWF", "catena principale"),
          "wrf3": ("previsioni", "d01", "WRF 3 km · ECMWF", "catena principale"),
-         "wrf333": ("prev_fine", "d03", "WRF 333 m · ECMWF", "solo Nerola e dintorni (~20 km): poche stazioni")}
+         "wrf333": ("prev_fine", "d03", "WRF 333 m · ICON-EU", "solo Nerola e dintorni (~20 km): poche stazioni")}
     for k in ("icon2i", "gfs", "iconeu"):
         r[f"wrf1_{k}"] = (f"prev_{k}", "d02", f"WRF 1 km · {FORZANTI[k]}", "catena su altri dati iniziali")
         r[f"wrf3_{k}"] = (f"prev_{k}", "d01", f"WRF 3 km · {FORZANTI[k]}", "catena su altri dati iniziali")

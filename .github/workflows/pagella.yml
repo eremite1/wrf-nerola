@@ -30,6 +30,17 @@ jobs:
       - name: Scarico l'ultima previsione pubblicata
         run: |
           git clone -q --depth 1 -b risultati "https://github.com/${GITHUB_REPOSITORY}.git" /home/runner/vecchio
+          # dal 23/12/2026 nella radice c'e' il WRF su ICON-EU e quello su ECMWF sta in ecmwf/: per la pagella
+          # rimetto ogni WRF al suo posto di sempre (radice = ECMWF, iconeu/ = ICON-EU), cosi' i nomi non cambiano
+          V=/home/runner/vecchio
+          FZ=$(python3 -c "import json;print(json.load(open('$V/indice.json')).get('forzante',''))" 2>/dev/null || true)
+          if [ "${FZ#ICON}" != "$FZ" ] && [ -f "$V/ecmwf/indice.json" ]; then
+            rm -rf "$V/iconeu" && mkdir -p /tmp/radice "$V/iconeu"
+            for f in "$V"/*; do case "$(basename "$f")" in fine|gfs|icon2i|ecmwf|corretto|mpas|iconlam|iconeu) ;; *) mv "$f" /tmp/radice/;; esac; done
+            mv /tmp/radice/* "$V/iconeu/"
+            cp -a "$V/ecmwf/." "$V/" && rm -rf "$V/ecmwf"
+            echo "radice = ECMWF, iconeu/ = ICON-EU (principale)"
+          fi
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json
           print("CORSA=" + json.load(open("/home/runner/vecchio/indice.json"))["corsa"])

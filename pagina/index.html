@@ -391,8 +391,6 @@ function urlImg(f) { return f + "?v=" + encodeURIComponent(verDi(f)); }
 // altre catene del WRF pubblicate in sottocartelle: 333 m su Nerola ("fine") e WRF su dati GFS ("gfs")
 const CATENE = [
   { cartella: "fine", nome: "333 m", descr: "Nerola e dintorni, circa 20 km" },
-  { cartella: "gfs", nome: "GFS", descr: null },
-  { cartella: "ecmwf", nome: "ECMWF", descr: null },
   { cartella: "icon2i", nome: "ICON-2I", descr: null },
   { cartella: "corretto", nome: "corretto con stazioni e radar", descr: null },
   { cartella: "mpas", nome: "MPAS", descr: "Lazio, circa 260 km", modello: "MPAS" },
@@ -554,7 +552,7 @@ function scheda(nome) {
 // ---------------------------------------------------------------- confronto di tutti i WRF
 const COL_FORZ = { ecmwf: "#e0482f", gfs: "#2a6cc7", icon2i: "#2e9d4a", iconeu: "#16a0a0" };
 function infoWrf(m) {
-  const forz = m === "wrf1" || m === "wrf3" || m === "wrf333" ? "ecmwf" : m.split("_")[1];
+  const forz = m === "wrf1" || m === "wrf3" ? "ecmwf" : m === "wrf333" ? "iconeu" : m.split("_")[1];
   const fis = /_f\d$/.test(m), ris = m.startsWith("wrf333") ? "333m" : m.startsWith("wrf1") ? "1km" : "3km";
   return { forz, fis, ris, colore: COL_FORZ[forz] || "#888" };
 }
@@ -564,7 +562,9 @@ async function disegnaConfronto() {
   if (!cf || !Object.keys(cf.classifica || {}).length) { $("cf-intro").textContent = "Il confronto si riempie dalla prossima pagella (ogni 3 ore)."; return; }
   const v = $("cf-var").value, gr = $("cf-gruppo").value, chiave = v === "P" ? "P6" : v;
   const err = (m) => ((cf.classifica[m] || {})[chiave] || {}).mae;
-  let modelli = Object.keys(cf.classifica).filter((m) => m !== "wrf333" || gr !== "migliori");
+  // (23/12/2026) nascosti i WRF meno bravi (su ECMWF e GFS, varianti F2 e F3): girano ancora per la pagella
+  const nascosto = (m) => ["ecmwf", "gfs"].includes(infoWrf(m).forz) || /_f[23]$/.test(m);
+  let modelli = Object.keys(cf.classifica).filter((m) => !nascosto(m)).filter((m) => m !== "wrf333" || gr !== "migliori");
   if (gr === "catene") modelli = modelli.filter((m) => !infoWrf(m).fis);
   if (gr === "fisica") modelli = modelli.filter((m) => infoWrf(m).fis);
   modelli.sort((a, b) => (err(a) ?? 99) - (err(b) ?? 99));
