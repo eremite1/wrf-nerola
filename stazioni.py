@@ -634,6 +634,7 @@ RICETTE = {"f1": "WSM6 + MYNN + Noah", "f2": "Thompson + YSU + Noah", "f3": "Mor
 CATENE_EXTRA = {"gfs": ("prev_gfs", {"d01": "d01_tutto.npz", "d02": "d02_tutto.npz"}),
                 "icon2i": ("prev_icon2i", {"d01": "d01_tutto.npz", "d02": "d02_tutto.npz"}),
                 "iconeu": ("prev_iconeu", {"d01": "d01_tutto.npz", "d02": "d02_tutto.npz"}),
+                "iconeug1": ("prev_iconeug1", {"d01": "d01_tutto.npz", "d02": "d02_tutto.npz"}),
                 "fine": ("prev_fine", {"d03": "d03_tutto.npz"})}
 
 
@@ -645,6 +646,9 @@ def registro_wrf():
     for k in ("icon2i", "gfs", "iconeu"):
         r[f"wrf1_{k}"] = (f"prev_{k}", "d02", f"WRF 1 km · {FORZANTI[k]}", "catena su altri dati iniziali")
         r[f"wrf3_{k}"] = (f"prev_{k}", "d01", f"WRF 3 km · {FORZANTI[k]}", "catena su altri dati iniziali")
+    # dal 23/12/2026: il principale, ICON-EU col dominio esterno grande
+    r["wrf1_iconeug1"] = ("prev_iconeug1", "d02", "WRF 1 km · ICON-EU · dominio grande", "catena principale")
+    r["wrf3_iconeug1"] = ("prev_iconeug1", "d01", "WRF 3 km · ICON-EU · dominio grande", "catena principale")
     for k in FORZANTI:
         for f, ric in RICETTE.items():
             r[f"wrf3_{k}_{f}"] = (f"prev_fis_{k}_{f}", "d01", f"WRF 3 km · {FORZANTI[k]} · {f.upper()}",

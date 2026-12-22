@@ -49,14 +49,14 @@ jobs:
               sleep 120
             fi
             # altre catene (333 m, GFS, ICON-EU, ICON-2I): parte ognuna quando esce una corsa nuova del suo modello
-            for c in fine gfs iconeu icon2i; do
+            for c in principale fine gfs iconeu icon2i; do
               case "$c" in
                 fine) DISP=$(MOTORE_MAPPE=/tmp/meteo-mappe python3 intermedio_icon.py --modello iconeu --trova --ore 36 2>/dev/null | tail -n 1);;
-                iconeu) DISP=$(MOTORE_MAPPE=/tmp/meteo-mappe python3 intermedio_icon.py --modello iconeu --trova --ore 72 2>/dev/null | tail -n 1);;
+                principale) DISP=$(MOTORE_MAPPE=/tmp/meteo-mappe python3 intermedio_icon.py --modello iconeu --trova --ore 72 2>/dev/null | tail -n 1);;
                 gfs)  DISP=$(python3 scarica_gfs.py --trova --ore 48 2>/dev/null | tail -n 1);;
                 *)    DISP=$(MOTORE_MAPPE=/tmp/meteo-mappe python3 intermedio_icon.py --modello "$c" --trova --ore 48 2>/dev/null | tail -n 1);;
               esac
-              SC="$c/"; [ "$c" = iconeu ] && SC=""      # il principale (ICON-EU) sta nella radice del ramo
+              SC="$c/"; [ "$c" = principale ] && SC=""      # il principale (ICON-EU, dominio grande) sta nella radice del ramo
               FATTA_C=$(curl -fsSL "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/risultati/${SC}LEGGIMI.md" 2>/dev/null \
                         | grep -o '[0-9]\{10\}' | head -n 1 || true)
               ATT_C=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow previsione-catena.yml --limit 20 --json status,displayTitle \

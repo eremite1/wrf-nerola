@@ -245,6 +245,7 @@ def main():
                     help="passo di tempo fisso (18 s e 6 s) invece di quello adattivo: si usa se l'adattivo fallisce")
     ap.add_argument("--domini", type=int, default=2, choices=(1, 2, 3), help="domini pubblicati: 1 = solo 3 km; 3 = aggiunge il dominio a 333 m su Nerola. In piu' c'e' sempre il dominio esterno a 9 km")
     ap.add_argument("--fisica", default="F1", choices=sorted(FISICHE), help="metodo di calcolo (varianti di confronto)")
+    ap.add_argument("--esterno-grande", action="store_true", help="dominio esterno a 9 km grande (999 km): il WRF principale dal 23/12/2026")
     a = ap.parse_args()
     if a.a <= a.da:
         sys.exit("--a deve essere maggiore di --da")
@@ -276,7 +277,7 @@ def main():
     t = MODELLO
     for k, v in sost.items():
         t = t.replace("@" + k + "@", str(v))
-    if a.fisica in GRANDE:
+    if a.fisica in GRANDE or a.esterno_grande:
         ESTERNO.update(ESTERNO_GRANDE)
         NIDO.update(NIDO_GRANDE)
     t = con_esterno(t)

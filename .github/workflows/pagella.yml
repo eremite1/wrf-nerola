@@ -31,15 +31,17 @@ jobs:
         run: |
           git clone -q --depth 1 -b risultati "https://github.com/${GITHUB_REPOSITORY}.git" /home/runner/vecchio
           # dal 23/12/2026 nella radice c'e' il WRF su ICON-EU e quello su ECMWF sta in ecmwf/: per la pagella
-          # rimetto ogni WRF al suo posto di sempre (radice = ECMWF, iconeu/ = ICON-EU), cosi' i nomi non cambiano
+          # rimetto ogni WRF al suo posto: radice = ECMWF, iconeu/ = ICON-EU dominio normale, iconeug1/ = principale (dominio grande)
           V=/home/runner/vecchio
-          FZ=$(python3 -c "import json;print(json.load(open('$V/indice.json')).get('forzante',''))" 2>/dev/null || true)
+          read FZ CR < <(python3 -c "import json;j=json.load(open('$V/indice.json'));print(j.get('forzante','-'),j.get('corsa','0'))" 2>/dev/null || echo "- 0")
           if [ "${FZ#ICON}" != "$FZ" ] && [ -f "$V/ecmwf/indice.json" ]; then
-            rm -rf "$V/iconeu" && mkdir -p /tmp/radice "$V/iconeu"
-            for f in "$V"/*; do case "$(basename "$f")" in fine|gfs|icon2i|ecmwf|corretto|mpas|iconlam|iconeu) ;; *) mv "$f" /tmp/radice/;; esac; done
-            mv /tmp/radice/* "$V/iconeu/"
+            # fino alla corsa 2026122218 nella radice c'era ancora ICON-EU col dominio normale
+            NOME=iconeug1; [ "${CR:-0}" -le 2026122218 ] && NOME=iconeu
+            rm -rf "$V/$NOME" && mkdir -p /tmp/radice "$V/$NOME"
+            for f in "$V"/*; do case "$(basename "$f")" in fine|gfs|icon2i|ecmwf|corretto|mpas|iconlam|iconeu|iconeug1) ;; *) mv "$f" /tmp/radice/;; esac; done
+            mv /tmp/radice/* "$V/$NOME/"
             cp -a "$V/ecmwf/." "$V/" && rm -rf "$V/ecmwf"
-            echo "radice = ECMWF, iconeu/ = ICON-EU (principale)"
+            echo "radice = ECMWF, iconeug1/ = ICON-EU principale (dominio grande)"
           fi
           python3 - <<'PY' >> "$GITHUB_ENV"
           import json
