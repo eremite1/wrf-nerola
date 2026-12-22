@@ -93,7 +93,7 @@ MARG = (0.35, 0.75, 1.65, 1.05, 5.2, 5.2)
 
 
 # area delle "Mappe dei modelli" (meteo-mappe, area "lazio"): le mappe dei modelli di Nerola usano la stessa cartina
-VISTA_LAZIO = (11.3, 14.1, 41.0, 42.8)
+VISTA_LAZIO = (11.3, 14.1, 40.75, 42.92)   # come le Mappe dei modelli (dal 22/12: isole Pontine e punta nord)
 CITTA_LAZIO = (("RM", 41.9028, 12.4964), ("LT", 41.4676, 12.9043), ("FR", 41.6390, 13.3441), ("RI", 42.4036, 12.8634),
                ("VT", 42.4204, 12.1081), ("Nerola", 42.1606, 12.7856))
 
