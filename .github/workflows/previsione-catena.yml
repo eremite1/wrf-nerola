@@ -255,7 +255,9 @@ jobs:
           fi
           ls -lh wrfinput_d0* wrfbdy_d01
           mkdir -p /home/runner/stato
-          tar -czf /home/runner/stato/stato.tgz wrfinput_d0* wrfbdy_d01 corsa.txt
+          # segnale per i blocchi successivi: dominio esterno grande (WRF principale dal 23/12/2026)
+          [ "${{ needs.dati.outputs.geo }}" = geo9g ] && touch esterno_grande.txt
+          tar -czf /home/runner/stato/stato.tgz wrfinput_d0* wrfbdy_d01 corsa.txt $(ls esterno_grande.txt 2>/dev/null)
           ls -lh /home/runner/stato
 
       - name: Salvo lo stato iniziale
