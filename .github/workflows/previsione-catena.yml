@@ -330,7 +330,7 @@ jobs:
     if: ${{ fromJSON(needs.dati.outputs.n) >= 3 && needs.blocco1.result == 'success' && needs.blocco2.result == 'success' }}
     uses: ./.github/workflows/pubblica.yml
     with:
-      ore: "24"
+      ore: "48"     # pubblicazione anticipata delle prime 48 ore (i blocchi 1 e 2), prima che finisca il terzo
       corsa: ${{ needs.prepara.outputs.corsa }}
       cartella: ${{ needs.dati.outputs.cartella }}
       forzante: ${{ needs.dati.outputs.forzante }}
