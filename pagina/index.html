@@ -242,7 +242,7 @@
     <div id="cf-legenda" style="display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.78rem;margin:2px 0 12px"></div>
     <div id="cf-tabella" style="overflow-x:auto"></div>
     <details class="info"><summary>Come leggere il confronto</summary>
-      <p>Qui ci sono <b>tutti</b> i WRF che girano: le catene principali (1 km e 3 km) su ECMWF, ICON-2I, GFS e ICON-EU, il 333 m su Nerola
+      <p>Qui ci sono <b>tutti</b> i WRF che girano: le catene a 1 km e 3 km (la principale su ICON-EU col dominio grande, poi ICON-2I), il 333 m su Nerola
       e le <b>varianti di fisica</b>, cioè lo stesso WRF a 3 km calcolato con 4 "ricette" diverse (F1 = quella delle catene principali, F2-F4 = alternative).</p>
       <p>Il grafico mostra l'ultima previsione di ciascuno per Nerola, con la stazione di Nerola in nero. La tabella dice quanto ognuno ha sbagliato,
       in media, contro tutte le stazioni nelle prime 48 ore di previsione degli ultimi giorni: <b>più è basso l'errore, meglio è</b>.
@@ -290,8 +290,8 @@
 </main>
 <footer>
   Previsione sperimentale: non usarla per decisioni importanti o di sicurezza.
-  Modello WRF 4.7.0 su dati ECMWF IFS open data 0,1° (licenza <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, dati modificati;
-  ECMWF non garantisce i dati). Confini: Natural Earth. Nomi dei paesi: GeoNames (CC BY 4.0).
+  Modello WRF 4.7.0: il principale su dati DWD ICON-EU via Open-Meteo, le altre versioni anche su ECMWF IFS open data 0,1° e ICON-2I
+  (licenza <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, dati modificati; i fornitori non garantiscono i dati). Confini: Natural Earth. Nomi dei paesi: GeoNames (CC BY 4.0).
 </footer>
 
 <script src="gif.js"></script>
@@ -456,7 +456,7 @@ async function carica() {
     b.type = "button";
     b.title = v.descr || (k === "1km" ? "zona di Nerola, circa 73 km" : "area più ampia, circa 240 km");
     const pz = String(v.etichetta).split(" · ");
-    b.innerHTML = `<b>${v.modello || "WRF"} ${pz[0]}</b><small>su ${v.modello ? "ECMWF" : (pz[1] || indice.forzante || "ECMWF")}</small>`;
+    b.innerHTML = `<b>${v.modello || "WRF"} ${pz[0]}</b><small>su ${v.modello ? (v.modello === "ICON-LAM" ? "ICON-EU" : "ECMWF") : nomeForz(pz[1] || indice.forzante)}</small>`;
     b.onclick = () => { domBase = null; dom.value = k; dom.onchange(); };
     lm.appendChild(b);
   }
@@ -524,12 +524,17 @@ function durata(ms) {
   return h ? `${h} h ${String(m % 60).padStart(2, "0")} min` : `${m} min`;
 }
 
+// nome leggibile dei dati di partenza (nell'indice ICON-EU e' scritto "ICONEU")
+function nomeForz(f) {
+  const n = { ICONEU: "ICON-EU", ICON2I: "ICON-2I", ECMWF: "ECMWF", GFS: "GFS" };
+  return n[String(f || "ICONEU").toUpperCase()] || f;
+}
 function aggiornaContatore() {
   if (!indice) return;
   // l'intestazione segue il modello scelto (ECMWF, ICON-2I, ...), non sempre quello principale
   const sc = ($("dominio") && indice.domini[$("dominio").value]) || {};
   const c = sc.corsa || indice.corsa, el = data(sc.elaborato || indice.elaborato || indice.creato), ora = Date.now();
-  const base = (sc.forzante || "ECMWF").replace(/^WRF\s*/i, "");
+  const base = nomeForz(sc.forzante || indice.forzante).replace(/^WRF\s*/i, "");
   const fmt = new Intl.DateTimeFormat("it-IT", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
   const prossimo = el.getTime() + 6 * 3600000;
   const dopo = ora < prossimo ? `prossimo aggiornamento stimato tra ${durata(prossimo - ora)}` : "nuova corsa in elaborazione, aggiornamento atteso a breve";
