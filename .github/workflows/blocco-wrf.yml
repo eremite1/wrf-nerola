@@ -99,7 +99,7 @@ jobs:
           MODO="adattivo"
           for TENTATIVO in adattivo fisso; do
             OPZ=""; [ "$TENTATIVO" = fisso ] && OPZ="--fisso"
-            [ -f esterno_grande.txt ] && OPZ="$OPZ --esterno-grande"
+            if [ -f esterno_grande.txt ]; then OPZ="$OPZ --esterno-grande"; fi
             python3 "$GITHUB_WORKSPACE/namelist.py" --corsa "$C" --da "$DA" --a "$A" --nlev "$NLEV" --nsoil "$NSOIL" --domini "$NDOM" $OPZ > namelist.input
             grep -E "run_hours|start_|end_|restart|adaptive" namelist.input | head -24
             rm -f rsl.*
@@ -143,7 +143,7 @@ jobs:
           cd /home/runner/run
           FINE=$(cat fine.txt)
           mkdir -p /home/runner/stato_out
-          FILE_STATO="wrfbdy_d01 corsa.txt $(ls esterno_grande.txt 2>/dev/null)"
+          FILE_STATO="wrfbdy_d01 corsa.txt"; [ -f esterno_grande.txt ] && FILE_STATO="$FILE_STATO esterno_grande.txt" || true
           for d in $(seq 1 $((NDOM + 1))); do FILE_STATO="$FILE_STATO wrfinput_d0${d} wrfrst_d0${d}_${FINE}"; done
           tar -czf /home/runner/stato_out/stato.tgz $FILE_STATO
           ls -lh /home/runner/stato_out
