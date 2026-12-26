@@ -37,12 +37,15 @@ matplotlib.colormaps.register(mcolors.LinearSegmentedColormap.from_list("vento_m
     "#f4f9f4", "#c9ecc0", "#86d07f", "#3faf4f", "#f2e14c", "#f5a524", "#ec6a1c",
     "#d7301f", "#a50f3c", "#c51b8a", "#7a1fa2", "#3f0f7a"]), force=True)
 # palette identiche a quelle delle "Mappe dei modelli" del sito (meteo-mappe/motore/catalogo.py): stessi colori = stesse grandezze
-# stile Meteo2: colori vivaci, freddo viola-blu, zero gradi azzurro, mite verde, caldo giallo-arancio-rosso
-CMAP_TEMP_MN = mcolors.LinearSegmentedColormap.from_list("temp_mn", [
-    (0 / 75, "#f0b4ff"), (5 / 75, "#c86eff"), (10 / 75, "#8c28dc"), (15 / 75, "#4b14b4"), (20 / 75, "#1e3cc8"),
-    (25 / 75, "#0a78f0"), (30 / 75, "#28b4ff"), (33 / 75, "#7ddcf5"), (36 / 75, "#3cc88c"), (40 / 75, "#64d23c"),
-    (44 / 75, "#c8e632"), (48 / 75, "#fff03c"), (52 / 75, "#ffc81e"), (56 / 75, "#ff8c14"), (60 / 75, "#f04614"),
-    (65 / 75, "#c81428"), (70 / 75, "#8c0a3c"), (75 / 75, "#5a0050")])
+# scala delle temperature "standard": il passaggio dal verde all'azzurro e' esattamente a 0 °C (al suolo, 925 e 850 hPa);
+# a 500 hPa la stessa scala e' spostata di 30 gradi, quindi il confine verde/azzurro e' a -30 °C.
+# Sotto zero: azzurro chiaro (0/-3), blu (-6/-10), blu scuro (-15), indaco-viola (-20/-26), lilla (gelo estremo)
+ANCORE_TEMP = [(-45, "#fbe3fb"), (-38, "#e9a6ef"), (-32, "#c96be0"), (-26, "#9338c9"), (-20, "#5a20b0"),
+               (-15, "#2b31b8"), (-10, "#1f62d8"), (-6, "#2f92f0"), (-3, "#5cbcf7"), (-0.001, "#a3def9"),
+               (0, "#b6e8a6"), (4, "#6fcc5c"), (8, "#33a851"), (12, "#a6d63a"), (16, "#f4e33c"), (20, "#ffbf2e"),
+               (24, "#ff8b1e"), (28, "#f04b1a"), (32, "#c8152c"), (38, "#8c0a3c"), (45, "#5a0050")]
+CMAP_TEMP_MN = mcolors.LinearSegmentedColormap.from_list(
+    "temp_mn", [((v + 45) / 90, c) for v, c in ANCORE_TEMP], N=900)
 PIOGGIA_MN = ["#c8e6ff", "#96cdff", "#5aaaf5", "#1e78dc", "#00b45a", "#5ad200", "#c8e600", "#ffdc00", "#ffa000", "#ff3c00",
               "#c80078", "#800080"]
 NEVE_MN = ["#8fe3f0", "#4fcbe6", "#1fa9dc", "#1f7fd2", "#3d5ccc", "#6544c4", "#8f33b8", "#b5249e", "#d6197c", "#e8125a"]
@@ -50,7 +53,7 @@ CMAP_NUVOLE_MN = mcolors.LinearSegmentedColormap.from_list("nuvole_mn", ["#eef2f
 CMAP_UMIDO_MN = mcolors.LinearSegmentedColormap.from_list("umido_mn", [
     "#f6e8c3", "#dfc27d", "#f5f5f5", "#c7eae5", "#80cdc1", "#35978f", "#01665e", "#003c30"])
 COLORE_MARE_MN = (0xe6 / 255, 0xeb / 255, 0xf0 / 255)
-LIV_TEMP = np.arange(-30, 45.01, 1.0)        # temperature: un colore per grado, sempre lo stesso per lo stesso valore
+LIV_TEMP = np.arange(-45, 45.01, 1.0)        # temperature: un colore per grado, sempre lo stesso per lo stesso valore
 from PIL import Image  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -767,7 +770,7 @@ PARAMETRI = [
     {"id": "t850", "titolo": "Temperatura a 850 hPa (circa 1500 m)", "unita": "°C", "calcola": lambda d, i: d["T850"][i],
      "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "serve": "T850", "isolinee": True},
     {"id": "t500", "titolo": "Temperatura a 500 hPa (circa 5500 m)", "unita": "°C", "calcola": lambda d, i: d["T500"][i],
-     "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "serve": "T500", "isolinee": True},
+     "cmap": "RdYlBu_r", "limiti": "auto", "passo": 3, "inizio": 0, "serve": "T500", "isolinee": True, "zero_colori": -30},
     {"id": "z500", "titolo": "Geopotenziale a 500 hPa", "unita": "dam", "calcola": lambda d, i: d["Z500"][i],
      "cmap": "Spectral_r", "limiti": "auto", "passo": 3, "inizio": 0, "serve": "Z500", "isolinee": True,
      "nota": "forma dell'atmosfera in quota: vallate (basso) e promontori (alto) che guidano il tempo"},
@@ -1206,14 +1209,16 @@ def disegna(d, p, i, dom, etichetta, corsa, ctx, cartella, lim):
         if p.get("temp_mn"):
             # temperature: colore assoluto (stesso grado = stesso colore in tutte le mappe del sito), un gradino per grado
             passo_t = 1.0 if vmax - vmin <= 24 else 2.0
-            liv = np.arange(np.floor(vmin), np.ceil(vmax) + passo_t / 2, passo_t)
+            liv = np.arange(np.floor(vmin / passo_t) * passo_t, np.ceil(vmax) + passo_t / 2, passo_t)   # lo 0 e' sempre un confine
             if len(liv) < 3:
                 liv = np.arange(np.floor(vmin) - 1, np.ceil(vmax) + 1.5, 1.0)
             cmap_t = CMAP_TEMP_MN
-            colori = cmap_t((0.5 * (liv[:-1] + liv[1:]) - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0]))
+            sp = -p.get("zero_colori", 0)      # a 500 hPa il "verde/azzurro" e' a -30 °C
+            pos = lambda v: np.clip((np.asarray(v) + sp - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0]), 0, 1)
+            colori = cmap_t(pos(0.5 * (liv[:-1] + liv[1:])))
             cm_d = mcolors.ListedColormap(colori)
-            cm_d.set_under(cmap_t((liv[0] - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0])))
-            cm_d.set_over(cmap_t((liv[-1] - LIV_TEMP[0]) / (LIV_TEMP[-1] - LIV_TEMP[0])))
+            cm_d.set_under(cmap_t(pos(liv[0])))
+            cm_d.set_over(cmap_t(pos(liv[-1])))
             norma = mcolors.BoundaryNorm(liv, cm_d.N)
             ax.contourf(lon, lat, z, levels=liv, cmap=cm_d, norm=norma, extend="both", alpha=0.95, zorder=1)
             sm = mcm.ScalarMappable(norm=norma, cmap=cm_d)
