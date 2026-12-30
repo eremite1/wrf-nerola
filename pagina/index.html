@@ -50,6 +50,8 @@
   .gruppo-t { display: flex; flex-direction: column; line-height: 1.15; }
   .gruppo-t b { font-size: .9rem; }
   .gruppo-t small { font-size: .7rem; color: var(--muto); }
+  .info-modello { margin: .35rem 0 .2rem; font-size: .85rem; line-height: 1.45; color: var(--muto); }
+  .info-modello b { color: inherit; filter: brightness(1.4); }
   .gruppo-r { display: flex; gap: .3rem; flex-wrap: wrap; }
   #lista-modelli { flex-wrap: wrap !important; overflow: visible !important; }
   @media (max-width: 700px) { .gruppo { flex: 1 1 calc(50% - 6px); } }
@@ -189,6 +191,7 @@
   <div class="griglia-pagina" id="vista-mappe">
     <section class="card barra-scelte" aria-label="Scelte">
       <div class="riga-scelte"><span class="etich">Modello</span><div id="lista-modelli" class="chips" role="group" aria-label="Modello"></div></div>
+      <p id="info-modello" class="info-modello"></p>
       <div class="riga-scelte" id="riga-corsa" hidden><span class="etich">Corsa</span><select id="corsa-arch" style="font:inherit;padding:6px 8px;border-radius:8px;max-width:260px" title="Rivedi una corsa precedente (le mappe principali, ogni 3 ore fino a 78 ore)"></select></div>
       <div class="riga-scelte"><span class="etich">Mappe</span><div id="lista-cat" class="chips cats" role="group" aria-label="Categoria e mappa"></div></div>
       <div id="lista-param" hidden></div>
@@ -327,7 +330,30 @@ const BREVE = { tmax_giorno: "Temperatura massima del giorno", tmin_giorno: "Tem
   pbl: "Strato limite", neve_24h: "Neve 24 h", tipo_prec: "Tipo di precipitazione", quota_neve: "Quota neve", zero_tw: "Bulbo umido 0 °C", cape: "Temporali (CAPE)", grandine: "Rischio grandine", et0_24h: "Evapotraspirazione 24 h", suolo_temp: "Temperatura suolo", suolo_umidita_10: "Umidità suolo 0-10 cm", suolo_umidita_40: "Umidità suolo 10-40 cm", vento_max24: "Vento massimo 24 h", delta_t24: "Temperatura: variazione 24 h", humidex: "Humidex", tw2: "Bulbo umido 2 m", gradi_giorno: "Gradi-giorno", ore_freddo: "Ore di freddo", bagnatura: "Bagnatura foglie", rischio_funghi_colture: "Malattie fungine colture", funghi: "Funghi: porcini (autunno/primavera)", funghi_estivi: "Funghi estivi", funghi_prato: "Funghi di prato", wbgt: "WBGT (stress da caldo)", thom: "Disagio di Thom", escursione: "Escursione termica", ore_caldo: "Ore sopra 30 °C", ore_sole: "Ore di sole", energia_solare: "Energia solare", gradi_giorno_risc: "Gradi-giorno riscaldamento", ghiaccio_strade: "Ghiaccio su strade", bilancio_idrico: "Bilancio idrico", trattamenti: "Ore per trattamenti", praticabilita: "Stato del terreno", peronospora: "Peronospora", mosca_olivo: "Mosca dell'olivo", incendi: "Pericolo incendi", nuv_totale: "Nuvolosità totale", nuv_bassa: "Nuvole basse", nuv_media: "Nuvole medie", nuv_alta: "Nuvole alte", pioggia_intensita24: "Intensità pioggia max 24 h", zero_termico: "Zero termico", t850: "Temperatura 850 hPa", t500: "Temperatura 500 hPa", z500: "Geopotenziale 500 hPa", vento_850: "Vento 850 hPa", vento_700: "Vento 700 hPa", vento_500: "Vento 500 hPa", vento_guida: "Vento guida temporali", rh700: "Umidità 700 hPa", w700: "Moto verticale 700 hPa", vpd: "Deficit di vapore", flusso_sensibile: "Calore sensibile", flusso_latente: "Calore latente" };
 
 // Spiegazioni semplici: cosa indica ogni mappa e a cosa serve nella pratica
+// (30/12/2026) descrizione di ogni modello e orari (ora italiana, circa) in cui le mappe sono pronte
+const INFO_MOD = {
+  "ICON-EU": ["Il nostro WRF principale: guidato dal modello tedesco ICON-EU, con un dominio esterno grande e poi 3 km e 1 km sulla zona di Nerola, fino a 72 ore. Il dominio da 333 m (WRF fine) ingrandisce ancora la zona del paese.", "4 corse al giorno: 3 km e 1 km verso le 00:30, 07:30-09:15, 12:45 e 19:40; 333 m verso le 01:00, 07:45, 13:25 e 20:20"],
+  "ECMWF": ["WRF guidato dal modello del Centro Europeo (IFS): parte dalla previsione più affidabile a scala globale e la porta a 3 km e 1 km. Il calcolo dura più di 6 ore.", "4 corse al giorno, circa 12-13 ore dopo la partenza: verso le 01:30, 06:20, 13:30 e 18:40"],
+  "ICON-2I": ["WRF guidato dal modello dell'Aeronautica Militare ICON-2I (2,2 km): parte già da un modello molto dettagliato sull'Italia.", "2 corse al giorno: verso le 06:10-07:10 e le 18:55-19:10"],
+  "GFS": ["WRF guidato dal modello americano GFS: utile come voce diversa dalle altre per capire quanto è incerta la previsione.", "4 corse al giorno: verso le 00:55, 06:45-07:25, 13:00 e 19:00"],
+  "corretto": ["WRF corretto con i dati delle stazioni e del radar: parte dal WRF a 3 km e ne corregge gli errori sistematici osservati nelle ultime ore. Sperimentale.", "Si aggiorna più volte al giorno, ogni volta che ci sono nuovi dati e una nuova corsa"],
+  "ICON-LAM": ["Modello ICON ad area limitata a 2 km, guidato da ICON-EU: un modello diverso dal WRF, per confrontare i risultati.", "2 corse al giorno: verso le 07:15-08:00 e le 18:20-19:40"],
+  "MPAS": ["Modello MPAS a 3 km sul Lazio, guidato da ECMWF, fino a 48 ore: un modello di nuova generazione diverso dal WRF, per confronto.", "2 corse al giorno: verso le 00:25 e le 12:20"],
+};
+function infoModelloWrf(nome) {
+  const k = Object.keys(INFO_MOD).find((x) => nome.includes(x));
+  return k ? INFO_MOD[k] : null;
+}
+const domGruppo = {};
 const SPIEGA = {
+  tmin_giorno: "La temperatura più bassa della giornata, tra mezzanotte e mezzanotte (ora italiana): per gelate, freddo notturno e riscaldamento.",
+  delta_tmax: "Di quanto la massima del giorno è più alta (rosso) o più bassa (blu) di quella del giorno prima: mostra rialzi e cali delle temperature.",
+  delta_tmin: "Di quanto la minima del giorno è più alta (rosso, notte più mite) o più bassa (blu, notte più fredda) di quella del giorno prima.",
+  tmax24: "La temperatura più alta raggiunta nelle 24 ore precedenti all'ora mostrata.",
+  pioggia_6h: "La pioggia caduta nelle 6 ore precedenti, in mm (1 mm = 1 litro per metro quadro): utile per piogge intense e allagamenti.",
+  pioggia_12h: "La pioggia caduta nelle 12 ore precedenti, in mm: per gli episodi prolungati.",
+  vento_700: "Il vento a circa 3000 m di quota: indica dove si muovono nubi e perturbazioni.",
+  vento_guida: "Il vento medio tra 850 e 500 hPa (circa 1500-5500 m): è quello che sposta i temporali, quindi dice da dove arrivano e verso dove vanno.",
   tempo: "Il tempo in una parola, ora per ora: sereno, nuvoloso, coperto, foschia, nebbia, pioviggine, pioggia, temporale o neve. È la mappa da guardare per prima.",
   temperatura: "La temperatura dell'aria a 2 metri da terra, come quella di un termometro all'ombra.",
   delta_t24: "Di quanto la temperatura è più alta (rosso) o più bassa (blu) rispetto alla stessa ora del giorno prima. Utile per capire se arriva aria più fredda o più calda.",
@@ -470,6 +496,7 @@ async function carica() {
     else if (cart === "" || cart === "fine") { g = "WRF " + nomeForz(indice.forzante); sotto = "il principale"; }
     else { g = "WRF " + nomeForz(pz[1] || cart); sotto = ""; }
     if (!gruppi.has(g)) gruppi.set(g, { sotto, voci: [] });
+    domGruppo[k] = g;
     gruppi.get(g).voci.push({ k, v, ris: pz[0] });
   }
   const km = (s) => { const m = String(s).match(/([\d,.]+)\s*(km|m)/); return m ? parseFloat(m[1].replace(",", ".")) * (m[2] === "m" ? 0.001 : 1) : 99; };
@@ -826,6 +853,8 @@ function evidenzia() {
   document.querySelectorAll("#lista-cat .voce").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === $("parametro").value));
   document.querySelectorAll("#lista-cat .cat").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cat === categoria));
   document.querySelectorAll("#lista-modelli .modello").forEach((b) => b.setAttribute("aria-pressed", b.dataset.dom === (domBase || $("dominio").value)));
+  const gsel = domGruppo[domBase || $("dominio").value], inf = gsel ? infoModelloWrf(gsel) : null;
+  if ($("info-modello")) $("info-modello").innerHTML = inf ? `<b>${gsel}</b> · ${inf[0]}<br>🕒 Aggiornamenti: ${inf[1]}` : "";
   // sul telefono le righe scorrono di lato: porto in vista la voce scelta (senza muovere la pagina)
   for (const box of [$("lista-modelli")]) {
     const b = box.querySelector('[aria-pressed="true"]');
