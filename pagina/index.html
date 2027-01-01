@@ -344,6 +344,17 @@ function infoModelloWrf(nome) {
   const k = Object.keys(INFO_MOD).find((x) => nome.includes(x));
   return k ? INFO_MOD[k] : null;
 }
+// (01/01/2027) prossima corsa attesa, dagli orari tipici di pubblicazione (ora italiana)
+function prossimaWrf(testo) {
+  const t = (testo || "").split(";")[0].replace(/(\d{2}:\d{2})-\d{2}:\d{2}/g, "$1").match(/\d{2}:\d{2}/g) || [];
+  if (!t.length) return "";
+  let ora = 0;
+  new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date())
+    .forEach((x) => { if (x.type === "hour") ora += +x.value * 60; if (x.type === "minute") ora += +x.value; });
+  const min = t.map((x) => +x.slice(0, 2) * 60 + +x.slice(3)).sort((a, b) => a - b);
+  let dopo = min.find((x) => x > ora); const domani = dopo === undefined; if (domani) dopo = min[0];
+  return (domani ? "domani " : "oggi ") + "verso le " + String(Math.floor(dopo / 60)).padStart(2, "0") + ":" + String(dopo % 60).padStart(2, "0");
+}
 const domGruppo = {};
 const SPIEGA = {
   tmin_giorno: "La temperatura più bassa della giornata, tra mezzanotte e mezzanotte (ora italiana): per gelate, freddo notturno e riscaldamento.",
@@ -854,7 +865,7 @@ function evidenzia() {
   document.querySelectorAll("#lista-cat .cat").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cat === categoria));
   document.querySelectorAll("#lista-modelli .modello").forEach((b) => b.setAttribute("aria-pressed", b.dataset.dom === (domBase || $("dominio").value)));
   const gsel = domGruppo[domBase || $("dominio").value], inf = gsel ? infoModelloWrf(gsel) : null;
-  if ($("info-modello")) $("info-modello").innerHTML = inf ? `<b>${gsel}</b> · ${inf[0]}<br>🕒 Aggiornamenti: ${inf[1]}` : "";
+  if ($("info-modello")) $("info-modello").innerHTML = inf ? `<b>${gsel}</b> · ${inf[0]}<br>🕒 Aggiornamenti: ${inf[1]}${prossimaWrf(inf[1]) ? `<br>⏭️ Prossima corsa attesa: <b>${prossimaWrf(inf[1])}</b>` : ""}` : "";
   // sul telefono le righe scorrono di lato: porto in vista la voce scelta (senza muovere la pagina)
   for (const box of [$("lista-modelli")]) {
     const b = box.querySelector('[aria-pressed="true"]');
