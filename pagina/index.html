@@ -52,6 +52,8 @@
   .gruppo-t small { font-size: .7rem; color: var(--muto); }
   .info-modello { margin: .35rem 0 .2rem; font-size: .85rem; line-height: 1.45; color: var(--muto); }
   .info-modello b { color: inherit; filter: brightness(1.4); }
+  .barra-calcolo { display: block; height: 5px; max-width: 260px; margin: .25rem 0 .1rem; background: rgba(127,127,127,.25); border-radius: 3px; overflow: hidden; }
+  .barra-calcolo i { display: block; height: 100%; background: #2e7d32; transition: width .6s; }
   .gruppo-r { display: flex; gap: .3rem; flex-wrap: wrap; }
   #lista-modelli { flex-wrap: wrap !important; overflow: visible !important; }
   @media (max-width: 700px) { .gruppo { flex: 1 1 calc(50% - 6px); } }
@@ -345,16 +347,57 @@ function infoModelloWrf(nome) {
   return k ? INFO_MOD[k] : null;
 }
 // (01/01/2027) prossima corsa attesa, dagli orari tipici di pubblicazione (ora italiana)
+function durataTesto(min) { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? h + " h" + (m ? " " + m + " min" : "") : Math.max(1, m) + " min"; }
 function prossimaWrf(testo) {
   const t = (testo || "").split(";")[0].replace(/(\d{2}:\d{2})-\d{2}:\d{2}/g, "$1").match(/\d{2}:\d{2}/g) || [];
-  if (!t.length) return "";
+  if (!t.length) return null;
   let ora = 0;
   new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date())
     .forEach((x) => { if (x.type === "hour") ora += +x.value * 60; if (x.type === "minute") ora += +x.value; });
   const min = t.map((x) => +x.slice(0, 2) * 60 + +x.slice(3)).sort((a, b) => a - b);
   let dopo = min.find((x) => x > ora); const domani = dopo === undefined; if (domani) dopo = min[0];
-  return (domani ? "domani " : "oggi ") + "verso le " + String(Math.floor(dopo / 60)).padStart(2, "0") + ":" + String(dopo % 60).padStart(2, "0");
+  return { t: (domani ? "domani " : "oggi ") + "verso le " + String(Math.floor(dopo / 60)).padStart(2, "0") + ":" + String(dopo % 60).padStart(2, "0"), tra: (domani ? dopo + 1440 : dopo) - ora };
 }
+// (02/01/2027) avanzamento del calcolo in corso, dalle Actions pubbliche di GitHub: la percentuale e' stimata
+// dal tempo passato rispetto alla durata tipica (minuti, mediana delle ultime corse)
+const CALCOLI = {
+  "ICON-EU": [/^Catena (principale|iconeu)\b/, 187],
+  "ECMWF": [/^Previsione Nerola\b/, 179],
+  "ICON-2I": [/^Catena icon2i\b/, 117],
+  "GFS": [/^Catena gfs\b/, 120],
+  "ICON-LAM": [/^ICON-LAM \d/, 155],
+  "MPAS": [/^MPAS Lazio\b/, 129],
+};
+let calcoliAttivi = [];
+function leggiCalcoli() {
+  if (document.hidden) return;
+  fetch("https://api.github.com/repos/eremite1/wrf-nerola/actions/runs?per_page=40")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((j) => { if (!j) return; calcoliAttivi = j.workflow_runs.filter((r) => r.status !== "completed"); mostraInfoModello(); })
+    .catch(() => {});
+}
+function righeCalcolo(gruppo, testo) {
+  let out = "";
+  const k = Object.keys(CALCOLI).find((x) => gruppo.includes(x));
+  const r = k && calcoliAttivi.find((x) => CALCOLI[k][0].test(x.name));
+  if (r && r.status !== "in_progress") out += "<br>⏳ <b>Aggiornamento in coda</b>, parte a breve";
+  else if (r) {
+    const tot = CALCOLI[k][1] * 60000, pass = Date.now() - Date.parse(r.run_started_at), pc = Math.max(1, Math.min(99, Math.round(pass / tot * 100)));
+    out += `<br>⚙️ <b>Aggiornamento in corso: ${pc}%</b>${pass < tot ? " · circa " + durataTesto((tot - pass) / 60000) + " alla fine" : " · quasi finito"}<span class="barra-calcolo"><i style="width:${pc}%"></i></span>`;
+  }
+  const p = prossimaWrf(testo);
+  if (p) out += `<br>⏭️ ${r ? "Corsa successiva" : "Prossima corsa"} attesa: <b>${p.t}</b>${p.tra > 0 ? " (tra " + durataTesto(p.tra) + ")" : ""}`;
+  return out;
+}
+let ultimoInfo = null;
+function mostraInfoModello(gsel, inf) {
+  if (gsel !== undefined) ultimoInfo = [gsel, inf];
+  if (!ultimoInfo || !$("info-modello")) return;
+  const [g, i] = ultimoInfo;
+  $("info-modello").innerHTML = i ? `<b>${g}</b> · ${i[0]}<br>🕒 Aggiornamenti: ${i[1]}${righeCalcolo(g, i[1])}` : "";
+}
+setInterval(() => { if (!document.hidden) mostraInfoModello(); }, 30000);
+setInterval(leggiCalcoli, 120000); setTimeout(leggiCalcoli, 1500);
 const domGruppo = {};
 const SPIEGA = {
   tmin_giorno: "La temperatura più bassa della giornata, tra mezzanotte e mezzanotte (ora italiana): per gelate, freddo notturno e riscaldamento.",
@@ -865,7 +908,7 @@ function evidenzia() {
   document.querySelectorAll("#lista-cat .cat").forEach((b) => b.setAttribute("aria-pressed", b.dataset.cat === categoria));
   document.querySelectorAll("#lista-modelli .modello").forEach((b) => b.setAttribute("aria-pressed", b.dataset.dom === (domBase || $("dominio").value)));
   const gsel = domGruppo[domBase || $("dominio").value], inf = gsel ? infoModelloWrf(gsel) : null;
-  if ($("info-modello")) $("info-modello").innerHTML = inf ? `<b>${gsel}</b> · ${inf[0]}<br>🕒 Aggiornamenti: ${inf[1]}${prossimaWrf(inf[1]) ? `<br>⏭️ Prossima corsa attesa: <b>${prossimaWrf(inf[1])}</b>` : ""}` : "";
+  mostraInfoModello(gsel || null, inf);
   // sul telefono le righe scorrono di lato: porto in vista la voce scelta (senza muovere la pagina)
   for (const box of [$("lista-modelli")]) {
     const b = box.querySelector('[aria-pressed="true"]');
