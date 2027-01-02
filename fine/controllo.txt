@@ -1,0 +1,22 @@
+ok     d01: istanti 37 (attesi 37), da 2027-01-02_06:00:00 a 2027-01-03_18:00:00
+ok     d01: temperatura a 2 m tra -11.8 e 17.1 C (accettati -35..48)
+ok     d01: vento a 10 m massimo 31.7 m/s (accettato < 70)
+ok     d01: pressione al suolo tra 752 e 1010 hPa (accettati 500..1100)
+ok     d01: pioggia oraria massima 43.6 mm, totale massimo 212 mm (accettati < 150 e < 800)
+ok     d01: radiazione solare tra 0 e 490 W/m2 (accettati 0..1200)
+ok     d01: massimo salto di temperatura in un'ora 8.0 C (accettato < 15)
+ok     d02: istanti 37 (attesi 37), da 2027-01-02_06:00:00 a 2027-01-03_18:00:00
+ok     d02: temperatura a 2 m tra -9.2 e 14.8 C (accettati -35..48)
+ok     d02: vento a 10 m massimo 27.2 m/s (accettato < 70)
+ok     d02: pressione al suolo tra 796 e 1005 hPa (accettati 500..1100)
+ok     d02: pioggia oraria massima 35.0 mm, totale massimo 115 mm (accettati < 150 e < 800)
+ok     d02: radiazione solare tra 0 e 482 W/m2 (accettati 0..1200)
+ok     d02: massimo salto di temperatura in un'ora 8.5 C (accettato < 15)
+ok     d03: istanti 37 (attesi 37), da 2027-01-02_06:00:00 a 2027-01-03_18:00:00
+ok     d03: temperatura a 2 m tra -4.2 e 13.9 C (accettati -35..48)
+ok     d03: vento a 10 m massimo 20.6 m/s (accettato < 70)
+ok     d03: pressione al suolo tra 855 e 1002 hPa (accettati 500..1100)
+ok     d03: pioggia oraria massima 18.8 mm, totale massimo 97 mm (accettati < 150 e < 800)
+ok     d03: radiazione solare tra 0 e 451 W/m2 (accettati 0..1200)
+ok     d03: massimo salto di temperatura in un'ora 6.5 C (accettato < 15)
+RISULTATO: plausibile
